@@ -314,3 +314,150 @@
       <div class="stat-label">Courses Played</div>
       <div class="stat-value" id="statPlayed">24 / 142</div>
       <div class="stat-sub" id="statPct">16.9% of New Jersey completed</div>
+              <button class="btn btn-light" onclick="document.getElementById('importFile').click()">⬆ Restore</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Courses Played</div>
+      <div class="stat-value" id="statPlayed">24 / 142</div>
+      <div class="stat-sub" id="statPct">16.9% of New Jersey completed</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Current Handicap (Est.)</div>
+      <div class="stat-value" id="statCurrentHcp">—</div>
+      <div class="stat-sub" id="statHcpBasis">Log scored rounds or set baseline</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Handicap Trend</div>
+      <div class="stat-value" id="statTrend">—</div>
+      <div class="stat-sub" id="statStartHcp">Starting: Not set</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Best Round Logged</div>
+      <div class="stat-value" id="statBestScore">—</div>
+      <div class="stat-sub" id="statTotalRounds">0 scored rounds logged</div>
+    </div>
+  </section>
+
+  <section class="profile-card">
+    <div class="profile-fields">
+      <div class="field-group">
+        <label for="golferName">Golfer Name</label>
+        <input type="text" id="golferName" placeholder="e.g., Giovanny" oninput="saveProfile()" />
+      </div>
+      <div class="field-group">
+        <label for="manualStartHcp">Starting Handicap (Optional)</label>
+        <input type="number" step="0.1" id="manualStartHcp" placeholder="e.g., 14.5" oninput="saveProfile()" />
+      </div>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      <button class="btn btn-outline btn-sm" onclick="resetForFriend()">👥 Friend Mode: Start at 0/142</button>
+      <button class="btn btn-outline btn-sm" onclick="restoreDefault24()">↺ Restore Original 24</button>
+    </div>
+  </section>
+
+  <section class="filters-bar">
+    <input type="text" id="searchInput" placeholder="Search course name, city, or address..." oninput="renderCourses()" />
+    <select id="regionFilter" onchange="renderCourses()">
+      <option value="ALL">All Regions</option>
+      <option value="Northern NJ">Northern NJ</option>
+      <option value="Central NJ">Central NJ</option>
+      <option value="Southern & Shore NJ">Southern &amp; Shore NJ</option>
+    </select>
+    <select id="countyFilter" onchange="renderCourses()">
+      <option value="ALL">All Counties (21)</option>
+    </select>
+    <select id="typeFilter" onchange="renderCourses()">
+      <option value="ALL">All Facility Types</option>
+      <option value="County">County</option>
+      <option value="Municipal">Municipal</option>
+      <option value="Daily-Fee">Daily-Fee</option>
+      <option value="State">State</option>
+    </select>
+    <select id="statusFilter" onchange="renderCourses()">
+      <option value="ALL">All Courses</option>
+      <option value="PLAYED">Played Only</option>
+      <option value="UNPLAYED">Unplayed Only</option>
+    </select>
+  </section>
+
+  <div class="results-meta">
+    <span id="resultsCount">Showing 142 courses</span>
+    <span>Tip: Click a checkbox to mark played, or <strong>Log / Edit Rounds</strong> to add scores &amp; dates.</span>
+  </div>
+
+  <section class="course-list" id="courseList"></section>
+</main>
+
+<div class="modal-backdrop" id="roundModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h2 id="modalCourseName">Course Name</h2>
+        <p id="modalCourseMeta" style="font-size:0.83rem; color:var(--muted);"></p>
+      </div>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+
+    <form class="round-form" onsubmit="addRound(event)">
+      <div class="field-group">
+        <label for="roundDate">Date Played</label>
+        <input type="date" id="roundDate" />
+      </div>
+      <div class="field-group">
+        <label for="roundScore">Score (Optional)</label>
+        <input type="number" id="roundScore" min="18" max="200" placeholder="e.g., 86" />
+      </div>
+      <div class="field-group">
+        <label for="roundPar">Course Par</label>
+        <input type="number" id="roundPar" min="27" max="76" value="72" />
+      </div>
+      <div class="field-group full">
+        <label for="roundNotes">Round Notes (Weather, companions, highlights)</label>
+        <input type="text" id="roundNotes" placeholder="e.g., Played back tees with Dave, sank 20ft birdie on 18" />
+      </div>
+      <div class="full" style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="submit" class="btn btn-primary">+ Save Round</button>
+      </div>
+    </form>
+
+    <h3 style="font-size:0.95rem; margin-bottom:8px;">Logged Rounds (<span id="modalRoundCount">0</span>)</h3>
+    <div class="logged-rounds" id="modalRoundsList"></div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_COURSES = [
+  { id: 1, name: "Darlington Golf Course", county: "Bergen", region: "Northern NJ", address: "277 Campgaw Rd, Mahwah, NJ 07430", type: "County", played: false, rounds: [] },
+  { id: 2, name: "Old Tappan Golf Course", county: "Bergen", region: "Northern NJ", address: "83 DeWolf Rd, Old Tappan, NJ 07675", type: "Municipal", played: false, rounds: [] },
+  { id: 3, name: "Orchard Hills Golf Course", county: "Bergen", region: "Northern NJ", address: "404 Paramus Rd, Paramus, NJ 07652", type: "County", played: false, rounds: [] },
+  { id: 4, name: "Overpeck Golf Course", county: "Bergen", region: "Northern NJ", address: "273 E Cedar Ln, Teaneck, NJ 07666", type: "County", played: false, rounds: [] },
+  { id: 5, name: "Paramus Golf Course", county: "Bergen", region: "Northern NJ", address: "314 Paramus Rd, Paramus, NJ 07652", type: "Municipal", played: false, rounds: [] },
+  { id: 6, name: "River Vale Country Club", county: "Bergen", region: "Northern NJ", address: "660 Rivervale Rd, River Vale, NJ 07675", type: "Municipal", played: false, rounds: [] },
+  { id: 7, name: "Rockleigh Golf Course (Blue/Red/White)", county: "Bergen", region: "Northern NJ", address: "15 Paris Ave, Rockleigh, NJ 07647", type: "County", played: false, rounds: [] },
+  { id: 8, name: "Soldier Hill Golf Course", county: "Bergen", region: "Northern NJ", address: "99 Palisade Ave, Emerson, NJ 07630", type: "County", played: false, rounds: [] },
+  { id: 9, name: "Valley Brook Golf Course", county: "Bergen", region: "Northern NJ", address: "15 Rivervale Rd, River Vale, NJ 07675", type: "County", played: false, rounds: [] },
+  { id: 10, name: "East Orange Golf Course", county: "Essex", region: "Northern NJ", address: "440 Parsonage Hill Rd, Short Hills, NJ 07078", type: "Municipal", played: true, rounds: [] },
+  { id: 11, name: "Francis A. Byrne Golf Course", county: "Essex", region: "Northern NJ", address: "1100 Pleasant Valley Way, West Orange, NJ 07052", type: "County", played: true, rounds: [] },
+  { id: 12, name: "Hendricks Field Golf Course", county: "Essex", region: "Northern NJ", address: "220 Franklin Ave, Belleville, NJ 07109", type: "County", played: true, rounds: [] },
+  { id: 13, name: "Rock Spring Golf Club", county: "Essex", region: "Northern NJ", address: "90 Rock Spring Rd, West Orange, NJ 07052", type: "Municipal", played: false, rounds: [] },
+  { id: 14, name: "Weequahic Park Golf Course", county: "Essex", region: "Northern NJ", address: "1 Thomas Carmichael Dr, Newark, NJ 07112", type: "County", played: false, rounds: [] },
+  { id: 15, name: "Skyway Golf Course", county: "Hudson", region: "Northern NJ", address: "515 Duncan Ave, Jersey City, NJ 07306", type: "County", played: false, rounds: [] },
+  { id: 16, name: "Berkshire Valley Golf Course", county: "Morris", region: "Northern NJ", address: "28 Cozy Lake Rd, Oak Ridge, NJ 07438", type: "County", played: false, rounds: [] },
+  { id: 17, name: "Bowling Green Golf Club", county: "Morris", region: "Northern NJ", address: "53 Schoolhouse Rd, Oak Ridge, NJ 07438", type: "Daily-Fee", played: false, rounds: [] },
+  { id: 18, name: "Flanders Valley Golf Course (Blue/Gold/Red/White)", county: "Morris", region: "Northern NJ", address: "81 Pleasant Hill Rd, Flanders, NJ 07836", type: "County", played: false, rounds: [] },
+  { id: 19, name: "Knoll Country Club East", county: "Morris", region: "Northern NJ", address: "1130 Greenbank Rd, Boonton, NJ 07005", type: "Municipal", played: true, rounds: [] },
+  { id: 20, name: "Meadows Golf Club", county: "Morris", region: "Northern NJ", address: "79 Two Bridges Rd, Lincoln Park, NJ 07035", type: "Daily-Fee", played: false, rounds: [] },
+  { id: 21, name: "Mt Freedom Golf", county: "Morris", region: "Northern NJ", address: "1275 Sussex Turnpike, Randolph, NJ 07869", type: "Daily-Fee", played: false, rounds: [] },
+  { id: 22, name: "Pinch Brook Golf Course", county: "Morris", region: "Northern NJ", address: "234 Ridgedale Ave, Florham Park, NJ 07932", type: "County", played: true, rounds: [] },
+  { id: 23, name: "Sunset Valley Golf Course", county: "Morris", region: "Northern NJ", address: "47 W Sunset Rd, Pompton Plains, NJ 07444", type: "County", played: true, rounds: [] },
+  { id: 24, name: "Twin Willows Par 3 Golf Course", county: "Morris", region: "Northern NJ", address: "167 Ryerson Rd, Lincoln Park, NJ 07035", type: "Daily-Fee", played: false, rounds: [] },
+  { id: 25, name: "Preakness Valley Golf Course (East & West)", county: "Passaic", region: "Northern NJ", address: "209 Totowa Rd, Wayne, NJ 07470", type: "County", played: false, rounds: [] },
+
