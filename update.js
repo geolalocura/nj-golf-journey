@@ -9,16 +9,14 @@
   }
 
   var openRegions = new Set(["North Jersey"]);
-  var SVG_NS = ["http:/", "/www.", "w3", ".org/2000/svg"].join("");
-  var MAPS_URL = ["https:/", "/www.", "google", ".com/maps/search/?api=1&query="].join("");
+  var SVG_NS = "http:" + "https://w3.org";
+  var MAPS_URL = "https:" + "https://google.com";
 
-  // Fix initial filter mismatch ("All Regions" vs "ALL") so all 142 dots show on load
   window.getFilteredCourses = function () {
     var q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
     var region = document.getElementById("regionFilter").value;
     var county = document.getElementById("countyFilter").value;
     var status = document.getElementById("statusFilter").value;
-
     return COURSES.filter(function (c) {
       var isPlayed = playedIds.has(c.id);
       if (region && region !== "ALL" && region.indexOf("All") !== 0 && c.region !== region) return false;
@@ -29,20 +27,6 @@
       return true;
     });
   };
-
-  // Ensure Show County Breakdown button always works
-  var countyBtn = document.getElementById("countyToggleBtn") || Array.from(document.querySelectorAll("button")).find(function (b) {
-    return /county breakdown/i.test(b.textContent);
-  });
-  var countyGrid = document.getElementById("countyGrid");
-  if (countyBtn && countyGrid) {
-    countyBtn.onclick = function () {
-      if (typeof renderCountyBreakdown === "function") renderCountyBreakdown();
-      var isOpen = countyGrid.style.display === "grid" || countyGrid.classList.contains("open");
-      countyGrid.classList.toggle("open", !isOpen);
-      countyGrid.style.display = isOpen ? "none" : "grid";
-    };
-  }
 
   window.jumpToCourseCard = function (courseId) {
     var course = COURSES.find(function (c) { return c.id === courseId; });
@@ -199,3 +183,12 @@
       dirLink.className = "btn";
       dirLink.href = MAPS_URL + encodeURIComponent(c.name + " " + c.city + " NJ");
       dirLink.target = "_blank";
+      dirLink.rel = "noopener";
+      actions.append(playBtn, logBtn, dirLink);
+
+      var drawer = el("div", "display:none;flex-wrap:wrap;gap:0.45rem;margin-top:0.55rem;padding-top:0.55rem;border-top:1px dashed #cbd5e1;");
+      var icss = "padding:0.35rem 0.5rem;font-size:0.8rem;border:1px solid #cbd5e1;border-radius:6px;";
+      var dIn = el("input", icss + "width:120px;"); dIn.type = "date"; dIn.value = new Date().toISOString().slice(0, 10);
+      var sIn = el("input", icss + "width:74px;"); sIn.type = "number"; sIn.placeholder = "Score *";
+      var tSel = el("select", icss);
+      ["White", "Blue", "Gold", "Red", "Black / Tips", "Combo"].forEach(function (t) { tSel.appendChild(el("option", "", t)); });
