@@ -42,7 +42,6 @@
     });
     host.appendChild(svg);
   }
-
   function buildCounties() {
     var grid = document.getElementById("countyGrid"); if (!grid) return;
     var cf = document.getElementById("countyFilter"), act = cf ? cf.value : "ALL", mc = {};
@@ -56,6 +55,7 @@
       grid.appendChild(item);
     });
   }
+
   function addLogger(card, c) {
     var act = card.querySelector(".card-actions"); if (!act || act.querySelector(".nj-log-btn")) return;
     var tog = el("button", "background:#f1f5f9;color:#0f172a;border-color:#cbd5e1;", "+ Log ▼");
@@ -82,7 +82,6 @@
     };
     card.appendChild(box);
   }
-
   function refresh() {
     if (typeof renderCourses === "function") renderCourses();
     markerLayer.clearLayers();
@@ -91,8 +90,7 @@
     COURSES.forEach(function (c) {
       var pl = playedIds.has(c.id);
       if ((rg !== "ALL" && c.region !== rg) || (ct !== "ALL" && c.county !== ct) || (st === "PLAYED" && !pl) || (st === "UNPLAYED" && pl) || (q && (c.name + " " + c.city + " " + c.county).toLowerCase().indexOf(q) === -1) || !c.lat || !c.lng) return;
-      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 })
-        .bindPopup("<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em>").addTo(markerLayer);
+      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 }).bindPopup("<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em>").addTo(markerLayer);
     });
 
     var listEl = document.getElementById("courseList"); if (!listEl) return;
@@ -118,12 +116,7 @@
       var bdg = el("span", "font-size:0.78rem;font-weight:600;background:#dcfce7;color:#15803d;padding:0.15rem 0.6rem;border-radius:999px;", pCnt + " played / " + grp.length);
       var hnt = el("span", "font-size:0.75rem;font-weight:600;color:#475569;background:#e2e8f0;padding:0.15rem 0.55rem;border-radius:6px;", isOpen ? "Hide ▲" : "Show ▼");
       rgt.append(bdg, hnt); hdr.append(el("span", "", reg), rgt);
-      hdr.onclick = function () {
-        var open = openReg.has(reg);
-        if (open) openReg.delete(reg); else openReg.add(reg);
-        hnt.textContent = !open ? "Hide ▲" : "Show ▼";
-        grp.forEach(function (x) { x.card.style.display = !open ? "" : "none"; });
-      };
+      hdr.onclick = function () { var o = openReg.has(reg); if (o) openReg.delete(reg); else openReg.add(reg); hnt.textContent = !o ? "Hide ▲" : "Show ▼"; grp.forEach(function (x) { x.card.style.display = !o ? "" : "none"; }); };
       listEl.appendChild(hdr);
       grp.forEach(function (x) { x.card.style.display = isOpen ? "" : "none"; listEl.appendChild(x.card); });
     });
