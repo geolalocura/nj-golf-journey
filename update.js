@@ -31,45 +31,46 @@
     });
   }
 
-  function stylePlayedCards() {
+  function wireCards() {
     document.querySelectorAll(".course-card").forEach(function (card) {
-      var btn = card.querySelector("button");
-      if (!btn) return;
-      var id = Number(btn.getAttribute("data-toggle"));
+      var titleEl = card.querySelector(".course-title");
+      var oldBtn = card.querySelector("button");
+      if (!oldBtn) return;
+
+      var id = Number(oldBtn.getAttribute("data-toggle"));
+      if (!id && titleEl) {
+        var found = COURSES.find(function (c) { return c.name === titleEl.textContent.trim(); });
+        if (found) id = found.id;
+      }
       if (!id) return;
+
       var isPlayed = playedIds.has(id);
       card.classList.toggle("played", isPlayed);
       card.style.borderLeft = isPlayed ? "4px solid #16a34a" : "";
       card.style.backgroundColor = isPlayed ? "#f0fdf4" : "";
+
+      var btn = oldBtn.cloneNode(true);
       btn.textContent = isPlayed ? "Played ✓" : "Mark Played";
       btn.style.backgroundColor = isPlayed ? "#16a34a" : "";
       btn.style.color = isPlayed ? "#ffffff" : "";
       btn.style.borderColor = isPlayed ? "#16a34a" : "";
+      btn.onclick = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (playedIds.has(id)) playedIds.delete(id);
+        else playedIds.add(id);
+        if (typeof savePlayed === "function") savePlayed();
+        if (typeof updateStatsAndProgress === "function") updateStatsAndProgress();
+        refreshAll();
+      };
+      oldBtn.parentNode.replaceChild(btn, oldBtn);
     });
   }
 
   function refreshAll() {
     if (typeof renderCourses === "function") renderCourses();
-    stylePlayedCards();
+    wireCards();
     drawAllPins();
-  }
-
-  var cl = document.getElementById("courseList");
-  if (cl) {
-    cl.addEventListener("click", function (e) {
-      var btn = e.target.closest("button");
-      if (!btn) return;
-      var id = Number(btn.getAttribute("data-toggle"));
-      if (!id) return;
-      e.stopImmediatePropagation();
-
-      if (playedIds.has(id)) playedIds.delete(id);
-      else playedIds.add(id);
-
-      if (typeof savePlayed === "function") savePlayed();
-      if (typeof updateStatsAndProgress === "function") updateStatsAndProgress();
-      refreshAll();
-    }, true);
   }
 
   setTimeout(function () {
