@@ -333,6 +333,16 @@
       gap: 0.75rem;
       align-items: center;
     }
+
+    .performance-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:.75rem; margin:0 0 1rem; }
+    .performance-stat { background:#fff; border:1px solid var(--border); border-radius:10px; padding:.9rem 1rem; }
+    .performance-stat .label { color:var(--muted); font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+    .performance-stat .value { color:var(--primary); font-size:1.55rem; font-weight:750; margin-top:.15rem; }
+    .performance-stat .sub { color:var(--muted); font-size:.75rem; }
+    .performance-table-wrap { overflow-x:auto; }
+    .performance-note { color:var(--muted); font-size:.82rem; margin:.5rem 0 1rem; }
+    .performance-table td,.performance-table th { white-space:nowrap; }
+    .performance-table td:first-child { white-space:normal; min-width:190px; }
   </style>
 </head>
 <body>
@@ -394,6 +404,7 @@
     <div class="tabs">
       <button class="tab-btn active" data-tab="explore">Map & Courses</button>
       <button class="tab-btn" data-tab="rounds">Round Logger & Handicap</button>
+      <button class="tab-btn" data-tab="performance">Course Performance</button>
       <button class="tab-btn" data-tab="backup">Backup & Export</button>
     </div>
 
@@ -441,6 +452,14 @@
             <div class="field">
               <label>Score</label>
               <input type="number" id="roundScore" min="50" max="180" placeholder="e.g. 88" required />
+            </div>
+            <div class="field">
+              <label>Holes Played</label>
+              <select id="roundHoles"><option value="18 Holes">18 Holes</option><option value="9 Holes">9 Holes</option></select>
+            </div>
+            <div class="field">
+              <label>Course Par</label>
+              <input type="number" id="roundPar" min="20" max="90" value="72" required />
             </div>
             <div class="field">
               <label>Tees Played</label>
@@ -491,6 +510,17 @@
           </thead>
           <tbody id="roundsBody"></tbody>
         </table>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-performance">
+      <div class="form-card">
+        <h3 style="font-size:1.08rem;color:var(--primary);">My Course Performance</h3>
+        <p class="performance-note">Compare your total scores and scores relative to par. Lower numbers are better. Only rounds with a recorded par are included in relative-to-par averages.</p>
+        <div id="njPerformanceSummary" class="performance-grid"></div>
+        <h3 style="font-size:.98rem;margin:.5rem 0 .65rem;color:var(--primary);">Course-by-course comparison</h3>
+        <div id="njPerformanceTable" class="performance-table-wrap"></div>
+        <p id="njPerformanceFootnote" class="performance-note"></p>
       </div>
     </div>
 
@@ -734,6 +764,19 @@
       });
 
       document.getElementById("roundDate").valueAsDate = new Date();
+      const roundCourseSelect = document.getElementById("roundCourse");
+      const roundParInput = document.getElementById("roundPar");
+      const roundHolesSelect = document.getElementById("roundHoles");
+      roundCourseSelect.addEventListener("change", () => {
+        const selected = COURSES.find(c => c.id === Number(roundCourseSelect.value));
+        const isNineHoleCourse = selected && Number(selected.holes) === 9;
+        roundHolesSelect.value = isNineHoleCourse ? "9 Holes" : "18 Holes";
+        roundParInput.value = isNineHoleCourse ? "36" : "72";
+      });
+      roundHolesSelect.addEventListener("change", () => {
+        roundParInput.value = roundHolesSelect.value === "9 Holes" ? "36" : "72";
+      });
+      roundCourseSelect.dispatchEvent(new Event("change"));
     }
 
     function updateStatsAndProgress() {
@@ -880,7 +923,7 @@
         tr.innerHTML = `
           <td>${r.date}</td>
           <td><strong>${c ? c.name : "Unknown Course"}</strong></td>
-          <td><strong>${r.score}</strong></td>
+          <td><strong>${r.score}</strong>${Number(r.par) > 0 ? ` <span style="color:#64748b;font-size:.78rem;">(${r.score - Number(r.par) > 0 ? "+" : ""}${r.score - Number(r.par)} vs par)</span>` : ""}</td>
           <td>${teeInfo}</td>
           <td>${r.diff !== null ? r.diff.toFixed(1) : "—"}</td>
           <td>${r.notes || ""}</td>
@@ -895,6 +938,8 @@
       const courseId = Number(document.getElementById("roundCourse").value);
       const date = document.getElementById("roundDate").value;
       const score = Number(document.getElementById("roundScore").value);
+      const par = Number(document.getElementById("roundPar").value);
+      const holes = document.getElementById("roundHoles").value;
       const tees = document.getElementById("roundTees").value;
       const yardsVal = document.getElementById("roundYards").value;
       const ratingVal = document.getElementById("roundRating").value;
@@ -911,6 +956,8 @@
         courseId,
         date,
         score,
+        holes,
+        par: Number.isFinite(par) && par > 0 ? par : null,
         tees,
         yards: yardsVal ? Number(yardsVal) : null,
         rating: ratingVal ? Number(ratingVal) : null,
@@ -927,6 +974,8 @@
       renderRounds();
       e.target.reset();
       document.getElementById("roundDate").valueAsDate = new Date();
+      document.getElementById("roundHoles").value = "18 Holes";
+      document.getElementById("roundPar").value = "72";
     });
 
     document.getElementById("roundsBody").addEventListener("click", e => {
@@ -979,13 +1028,15 @@
     });
 
     document.getElementById("exportCsvBtn").addEventListener("click", () => {
-      const header = "Date,Course,Score,Tees,Yards,Rating,Slope,Differential,Notes\n";
+      const header = "Date,Course,Score,Holes,Par,Tees,Yards,Rating,Slope,Differential,Notes\n";
       const rows = rounds.map(r => {
         const c = COURSES.find(x => x.id === Number(r.courseId));
         return [
           r.date,
           `"${(c ? c.name : "").replace(/"/g, '""')}"`,
           r.score,
+          r.holes || "18 Holes",
+          r.par || "",
           r.tees || "",
           r.yards || "",
           r.rating || "",
@@ -1276,6 +1327,10 @@ window.addEventListener('DOMContentLoaded', function () {
     date.value = today;
     var score = makeInput("number", "Score", "78px");
     score.min = "1";
+    var par = makeInput("number", "Par", "65px");
+    par.min = "20";
+    par.max = "90";
+    par.value = "72";
     score.max = "200";
     score.required = true;
     var tees = makeSelect(["White Tees", "Blue Tees", "Gold Tees", "Red Tees", "Black / Tips", "Combo"], "125px");
@@ -1289,7 +1344,10 @@ window.addEventListener('DOMContentLoaded', function () {
     save.className = "btn";
     save.type = "button";
 
-    drawer.append(holes, date, score, tees, yards, rating, slope, weather, notes, save);
+    function syncParDefault() { par.value = holes.value === "9 Holes" ? "36" : "72"; }
+    holes.addEventListener("change", syncParDefault);
+    syncParDefault();
+    drawer.append(holes, date, score, par, tees, yards, rating, slope, weather, notes, save);
     toggle.onclick = function (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -1322,6 +1380,7 @@ window.addEventListener('DOMContentLoaded', function () {
         holes: holes.value,
         date: date.value || today,
         score: numericScore,
+        par: Number(par.value) > 0 ? Number(par.value) : null,
         tees: tees.value,
         yards: yards.value ? Number(yards.value) : null,
         rating: courseRating,
@@ -1359,7 +1418,8 @@ window.addEventListener('DOMContentLoaded', function () {
         ].filter(Boolean).join(" • ");
         var diff = round.diff !== null && round.diff !== undefined && !isNaN(Number(round.diff))
           ? Number(round.diff).toFixed(1) : "—";
-        row.appendChild(el("div", "font-weight:600;", round.score + " (" + meta + ") — Diff: " + diff));
+        var versusPar = Number(round.par) > 0 ? " • " + (Number(round.score) - Number(round.par) > 0 ? "+" : "") + (Number(round.score) - Number(round.par)) + " vs par" : "";
+        row.appendChild(el("div", "font-weight:600;", round.score + " (" + meta + ") — Diff: " + diff + versusPar));
         row.appendChild(el("div", "color:#64748b;font-size:.7rem;",
           (round.date || "") +
           (round.rating ? " • Rating " + round.rating + " / Slope " + (round.slope || "—") : "") +
@@ -1629,6 +1689,120 @@ window.addEventListener('DOMContentLoaded', function () {
   }, 250);
 })();
 
+</script>
+
+
+<script>
+(function () {
+  "use strict";
+  var summary = document.getElementById("njPerformanceSummary");
+  var table = document.getElementById("njPerformanceTable");
+  var footnote = document.getElementById("njPerformanceFootnote");
+  if (!summary || !table) return;
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function signed(value, digits) {
+    if (!Number.isFinite(value)) return "—";
+    return (value > 0 ? "+" : "") + value.toFixed(digits == null ? 1 : digits);
+  }
+  function getCourse(round) {
+    var id = Number(round.courseId);
+    return (typeof COURSES !== "undefined" ? COURSES.find(function (c) { return Number(c.id) === id; }) : null) ||
+      (typeof COURSES !== "undefined" ? COURSES.find(function (c) { return c.name.toLowerCase() === String(round.courseName || round.course || "").toLowerCase(); }) : null);
+  }
+  function getRounds() {
+    return (typeof rounds !== "undefined" && Array.isArray(rounds)) ? rounds.filter(function (r) {
+      return Number(r.score) > 0 && getCourse(r);
+    }) : [];
+  }
+  function metric(label, value, sub) {
+    return '<div class="performance-stat"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub || "") + '</div></div>';
+  }
+  function render() {
+    var all = getRounds();
+    var withPar = all.filter(function (r) { return Number(r.par) > 0; });
+    function holeCount(r) { return String(r.holes || "18 Holes").toLowerCase().indexOf("9") === 0 || String(r.holes || "").indexOf("9 Holes") >= 0 ? 9 : 18; }
+    var rounds18 = all.filter(function (r) { return holeCount(r) === 18; });
+    var rounds9 = all.filter(function (r) { return holeCount(r) === 9; });
+    function avgScore(rs) { return rs.length ? rs.reduce(function (sum,r) { return sum + Number(r.score); },0) / rs.length : null; }
+    var avgVsPar = withPar.length ? withPar.reduce(function (sum, r) { return sum + Number(r.score) - Number(r.par); }, 0) / withPar.length : null;
+    var best18 = rounds18.length ? Math.min.apply(null, rounds18.map(function(r){return Number(r.score);})) : null;
+    var courseMap = new Map();
+    all.forEach(function (r) {
+      var c = getCourse(r);
+      if (!c) return;
+      var format = holeCount(r);
+      var key = String(c.id) + "-" + format;
+      if (!courseMap.has(key)) courseMap.set(key, {course:c, holes:format, rounds:[]});
+      courseMap.get(key).rounds.push(r);
+    });
+    var cards = Array.from(courseMap.values()).map(function (entry) {
+      var rs = entry.rounds.slice().sort(function (a,b) { return String(a.date || "").localeCompare(String(b.date || "")); });
+      var pars = rs.filter(function (r) { return Number(r.par) > 0; });
+      var last = rs.length ? rs[rs.length - 1] : null;
+      var previous = rs.length > 1 ? rs[rs.length - 2] : null;
+      var delta = last && previous ? Number(last.score) - Number(previous.score) : null;
+      var deltaPar = last && previous && Number(last.par) > 0 && Number(previous.par) > 0
+        ? (Number(last.score)-Number(last.par)) - (Number(previous.score)-Number(previous.par)) : null;
+      return {
+        course:entry.course, holes:entry.holes, rounds:rs.length,
+        avg:rs.reduce(function (sum,r) { return sum+Number(r.score); },0)/rs.length,
+        avgPar:pars.length ? pars.reduce(function(sum,r){return sum+Number(r.score)-Number(r.par);},0)/pars.length : null,
+        best:Math.min.apply(null,rs.map(function(r){return Number(r.score);})),
+        last:last, previous:previous, delta:delta, deltaPar:deltaPar
+      };
+    });
+    summary.innerHTML =
+      metric("18-hole scoring avg", avgScore(rounds18) == null ? "—" : avgScore(rounds18).toFixed(1), rounds18.length + " recorded rounds") +
+      metric("9-hole scoring avg", avgScore(rounds9) == null ? "—" : avgScore(rounds9).toFixed(1), rounds9.length + " recorded rounds") +
+      metric("Average vs par", avgVsPar == null ? "—" : signed(avgVsPar), withPar.length + " rounds with par recorded") +
+      metric("Best 18-hole score", best18 == null ? "—" : String(best18), all.length + " total rounds recorded");
+
+    if (!cards.length) {
+      table.innerHTML = '<p class="performance-note">No rounds recorded yet. Log a total score from a course card or Round History to start building your course stats.</p>';
+      footnote.textContent = "";
+      return;
+    }
+    cards.sort(function(a,b) {
+      if (a.avgPar != null && b.avgPar != null) return a.avgPar-b.avgPar || a.avg-b.avg;
+      if (a.avgPar != null) return -1;
+      if (b.avgPar != null) return 1;
+      return a.avg-b.avg;
+    });
+    var html = '<table class="performance-table"><thead><tr><th>Course</th><th>Format</th><th>Rounds</th><th>Avg score</th><th>Avg vs par</th><th>Best</th><th>Last score</th><th>Change vs previous</th></tr></thead><tbody>';
+    cards.forEach(function (c) {
+      var lastText = c.last ? String(c.last.score) + (Number(c.last.par)>0 ? " ("+signed(Number(c.last.score)-Number(c.last.par),0)+")" : "") : "—";
+      var change = c.delta == null ? "—" : signed(c.delta,0) + " strokes";
+      if (c.delta != null && c.delta < 0) change += " better";
+      else if (c.delta != null && c.delta > 0) change += " higher";
+      else if (c.delta === 0) change += " same";
+      if (c.deltaPar != null) change += " / " + signed(c.deltaPar,0) + " vs par";
+      html += '<tr><td><strong>' + esc(c.course.name) + '</strong><div style="font-size:.73rem;color:#64748b;">' + esc(c.course.city) + ', ' + esc(c.course.county) + ' County</div></td>' +
+        '<td>' + c.holes + ' holes</td><td>' + c.rounds + '</td><td>' + c.avg.toFixed(1) + '</td><td>' + (c.avgPar == null ? "—" : signed(c.avgPar)) + '</td><td>' + c.best + '</td><td>' + esc(lastText) + '</td><td>' + esc(change) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    table.innerHTML = html;
+    var missingPar = all.length - withPar.length;
+    footnote.textContent = missingPar ? missingPar + " older round(s) don't have a saved course par, so they're included in total-score averages but excluded from relative-to-par averages. New rounds include editable par and hole-count fields. 9-hole and 18-hole scoring averages are kept separate." : "Ranking is sorted by average relative to par where available; rounds are separated by 9-hole and 18-hole format. Last-visit change compares the two most recent rounds in the same format at that course.";
+  }
+
+  // Re-render analytics whenever either existing round-entry route refreshes history.
+  if (typeof window.renderRounds === "function") {
+    var originalRenderRounds = window.renderRounds;
+    window.renderRounds = function () { originalRenderRounds.apply(this, arguments); render(); };
+  }
+  var form = document.getElementById("roundForm");
+  if (form) form.addEventListener("submit", function () { setTimeout(render, 0); });
+  document.addEventListener("click", function (event) {
+    var tab = event.target.closest('.tab-btn[data-tab="performance"]');
+    if (tab) setTimeout(render, 0);
+  });
+  render();
+})();
 </script>
 
 </body>
