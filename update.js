@@ -1,6 +1,33 @@
 (function () {
   if (typeof COURSES === "undefined" || typeof map === "undefined") return;
 
+  var KEY = "nj_golf_played_v3";
+  if (typeof playedIds === "undefined") window.playedIds = new Set();
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (Array.isArray(saved)) playedIds = new Set(saved);
+  } catch (e) {}
+
+  function saveState() {
+    localStorage.setItem(KEY, JSON.stringify(Array.from(playedIds)));
+  }
+
+  function updateHeaderStats() {
+    var total = COURSES.length;
+    var count = playedIds.size;
+    var pct = Math.round((count / total) * 100);
+    var sp = document.getElementById("statPlayed");
+    var sr = document.getElementById("statRemaining");
+    var spc = document.getElementById("statPct");
+    var pl = document.getElementById("progressLabel");
+    var pf = document.getElementById("progressFill");
+    if (sp) sp.textContent = count + " / " + total;
+    if (sr) sr.textContent = (total - count) + " remaining";
+    if (spc) spc.textContent = pct + "%";
+    if (pl) pl.textContent = "Overall NJ Progress: " + count + " of " + total + " Courses (" + pct + "%)";
+    if (pf) pf.style.width = pct + "%";
+  }
+
   function drawAllPins() {
     markerLayer.clearLayers();
     var sf = document.getElementById("statusFilter");
@@ -31,12 +58,12 @@
     });
   }
 
-  function wireCards() {
+  function refreshAll() {
+    if (typeof renderCourses === "function") renderCourses();
     document.querySelectorAll(".course-card").forEach(function (card) {
       var titleEl = card.querySelector(".course-title");
       var oldBtn = card.querySelector("button");
       if (!oldBtn) return;
-
       var id = Number(oldBtn.getAttribute("data-toggle"));
       if (!id && titleEl) {
         var found = COURSES.find(function (c) { return c.name === titleEl.textContent.trim(); });
@@ -59,18 +86,25 @@
         e.stopPropagation();
         if (playedIds.has(id)) playedIds.delete(id);
         else playedIds.add(id);
-        if (typeof savePlayed === "function") savePlayed();
-        if (typeof updateStatsAndProgress === "function") updateStatsAndProgress();
+        saveState();
+        updateHeaderStats();
         refreshAll();
       };
       oldBtn.parentNode.replaceChild(btn, oldBtn);
     });
+    updateHeaderStats();
+    drawAllPins();
   }
 
-  function refreshAll() {
-    if (typeof renderCourses === "function") renderCourses();
-    wireCards();
-    drawAllPins();
+  var countyBtn = Array.from(document.querySelectorAll("button")).find(function (b) {
+    return /county breakdown/i.test(b.textContent);
+  });
+  var countyGrid = document.getElementById("countyGrid");
+  if (countyBtn && countyGrid) {
+    countyBtn.onclick = function () {
+      if (typeof renderCountyBreakdown === "function") renderCountyBreakdown();
+      countyGrid.classList.toggle("open");
+    };
   }
 
   setTimeout(function () {
