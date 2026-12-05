@@ -12,6 +12,37 @@
     localStorage.setItem(KEY, JSON.stringify(Array.from(playedIds)));
   }
 
+  function buildCountyBreakdown() {
+    var grid = document.getElementById("countyGrid");
+    if (!grid) return;
+    var cf = document.getElementById("countyFilter");
+    var activeCounty = cf ? cf.value : "ALL";
+
+    var mapCounties = {};
+    COURSES.forEach(function (c) {
+      if (!mapCounties[c.county]) mapCounties[c.county] = { total: 0, done: 0 };
+      mapCounties[c.county].total++;
+      if (playedIds.has(c.id)) mapCounties[c.county].done++;
+    });
+
+    var names = Object.keys(mapCounties).sort();
+    grid.innerHTML = "";
+    names.forEach(function (ct) {
+      var info = mapCounties[ct];
+      var pct = Math.round((info.done / info.total) * 100);
+      var item = document.createElement("div");
+      item.className = "county-item" + (activeCounty === ct ? " active" : "");
+      item.innerHTML =
+        '<div class="county-item-top"><span>' + ct + '</span><span>' + info.done + '/' + info.total + ' (' + pct + '%)</span></div>' +
+        '<div class="county-mini-bar"><div class="county-mini-fill" style="width:' + pct + '%"></div></div>';
+      item.onclick = function () {
+        if (cf) cf.value = (cf.value === ct) ? "ALL" : ct;
+        refreshAll();
+      };
+      grid.appendChild(item);
+    });
+  }
+
   function updateHeaderStats() {
     var total = COURSES.length;
     var count = playedIds.size;
@@ -26,6 +57,7 @@
     if (spc) spc.textContent = pct + "%";
     if (pl) pl.textContent = "Overall NJ Progress: " + count + " of " + total + " Courses (" + pct + "%)";
     if (pf) pf.style.width = pct + "%";
+    buildCountyBreakdown();
   }
 
   function drawAllPins() {
@@ -87,7 +119,6 @@
         if (playedIds.has(id)) playedIds.delete(id);
         else playedIds.add(id);
         saveState();
-        updateHeaderStats();
         refreshAll();
       };
       oldBtn.parentNode.replaceChild(btn, oldBtn);
@@ -101,9 +132,12 @@
   });
   var countyGrid = document.getElementById("countyGrid");
   if (countyBtn && countyGrid) {
-    countyBtn.onclick = function () {
-      if (typeof renderCountyBreakdown === "function") renderCountyBreakdown();
-      countyGrid.classList.toggle("open");
+    countyBtn.onclick = function (e) {
+      e.preventDefault();
+      buildCountyBreakdown();
+      var isOpen = countyGrid.style.display === "grid";
+      countyGrid.style.display = isOpen ? "none" : "grid";
+      countyBtn.textContent = isOpen ? "Show County Breakdown (21)" : "Hide County Breakdown (21)";
     };
   }
 
