@@ -13,14 +13,6 @@
     if (Array.isArray(sr)) rounds = sr;
   } catch (e) {}
 
-  window.jumpToCard = function (id) {
-    var card = document.querySelector('.course-card[data-cid="' + id + '"]');
-    if (!card) return;
-    card.scrollIntoView({ behavior: "smooth", block: "center" });
-    card.style.outline = "3px solid #16a34a";
-    setTimeout(function () { card.style.outline = ""; }, 1800);
-  };
-
   function drawChart() {
     var host = document.getElementById("njHcpChartWrap");
     if (!host) {
@@ -110,13 +102,9 @@
       if (st === "UNPLAYED" && pl) return;
       if (q && (c.name + " " + c.city + " " + c.county).toLowerCase().indexOf(q) === -1) return;
       if (!c.lat || !c.lng) return;
-      var pop = document.createElement("div");
-      pop.innerHTML = "<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em><br>";
-      var a = document.createElement("a");
-      a.href = "#"; a.textContent = "View Scorecard ->"; a.style.cssText = "display:inline-block;margin-top:5px;color:#15803d;font-weight:700;text-decoration:none;";
-      a.onclick = function (e) { e.preventDefault(); window.jumpToCard(c.id); };
-      pop.appendChild(a);
-      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 }).bindPopup(pop).addTo(markerLayer);
+      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 })
+        .bindPopup("<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em>")
+        .addTo(markerLayer);
     });
   }
 
@@ -136,6 +124,10 @@
       card.classList.toggle("played", pl);
       card.style.borderLeft = pl ? "4px solid #16a34a" : "";
       card.style.backgroundColor = pl ? "#f0fdf4" : "";
+
+      var scLinks = Array.from(card.querySelectorAll("a,button")).filter(function (el) { return /scorecard/i.test(el.textContent); });
+      if (scLinks.length > 1) scLinks.slice(1).forEach(function (dup) { dup.remove(); });
+
       var btn = oldBtn.cloneNode(true);
       btn.textContent = pl ? "Played ✓" : "Mark Played";
       btn.style.backgroundColor = pl ? "#16a34a" : "";
