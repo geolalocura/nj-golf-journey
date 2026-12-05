@@ -1,5 +1,4 @@
-const RAW_NJ_COURSES = `
-1|Darlington Golf Course|Bergen|Northern NJ|277 Campgaw Rd, Mahwah, NJ 07430|County|0|41.0762|-74.1871
+const RAW_NJ_COURSES = `1|Darlington Golf Course|Bergen|Northern NJ|277 Campgaw Rd, Mahwah, NJ 07430|County|0|41.0762|-74.1871
 2|Old Tappan Golf Course|Bergen|Northern NJ|83 DeWolf Rd, Old Tappan, NJ 07675|Municipal|0|41.0154|-73.9882
 3|Orchard Hills Golf Course|Bergen|Northern NJ|404 Paramus Rd, Paramus, NJ 07652|County|0|40.9576|-74.0843
 4|Overpeck Golf Course|Bergen|Northern NJ|273 E Cedar Ln, Teaneck, NJ 07666|County|0|40.8845|-73.9968
@@ -66,7 +65,7 @@ const RAW_NJ_COURSES = `
 65|Charleston Springs Golf Course (North & South)|Monmouth|Central NJ|101 Woodville Rd, Millstone Township, NJ 08535|County|0|40.2242|-74.3742
 66|Colts Neck Golf Club|Monmouth|Central NJ|50 Flock Rd, Colts Neck, NJ 07722|Daily-Fee|0|40.2785|-74.1642
 67|Cream Ridge Golf Club|Monmouth|Central NJ|181 Rte 539, Cream Ridge, NJ 08514|Daily-Fee|0|40.1342|-74.5142
-68|Cruz Golf Country Club|Monmouth|Northern NJ|55 Birdsall Rd, Farmingdale, NJ 07727|Daily-Fee|0|40.2042|-74.1742
+68|Cruz Golf Country Club|Monmouth|Central NJ|55 Birdsall Rd, Farmingdale, NJ 07727|Daily-Fee|0|40.2042|-74.1742
 69|Gambler Ridge Golf Club|Monmouth|Central NJ|121 Burlington Path Rd, Cream Ridge, NJ 08514|Daily-Fee|0|40.1485|-74.4942
 70|Hominy Hill Golf Course|Monmouth|Central NJ|92 Mercer Rd, Colts Neck, NJ 07722|County|0|40.2585|-74.1742
 71|Howell Park Golf Course|Monmouth|Central NJ|405 Squankum Yellowbrook Rd, Farmingdale, NJ 07727|County|0|40.1742|-74.1842
