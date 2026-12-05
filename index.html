@@ -4,12 +4,641 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NJ Public Golf Tracker (142 Courses)</title>
-  <link rel="stylesheet" href="https://cloudflare.com" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root{--p:#1b5e20;--d:#103c14;--a:#2e7d32;--bg:#f4f7f5;--c:#fff;--t:#1c2520;--m:#5a6b61;--b:#dce5df;--pl:#e8f5e9;--er:#c62828}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t);line-height:1.45}
+    header{background:linear-gradient(135deg,var(--d),var(--p));color:#fff;padding:18px 16px}
+    .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+    .row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+    .btn{border:none;border-radius:8px;padding:8px 13px;font-size:.84rem;font-weight:600;cursor:pointer}
+    .bl{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.35)}
+    .bp{background:var(--p);color:#fff}.bo{background:#fff;color:var(--p);border:1px solid var(--b)}
+    .bd{background:#ffebee;color:var(--er)}.sm{padding:5px 10px;font-size:.8rem}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:16px 0}
+    .card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px}
+    .lbl{font-size:.73rem;text-transform:uppercase;color:var(--m);font-weight:700}
+    .val{font-size:1.55rem;font-weight:800;color:var(--d);margin:3px 0}
+    .sub{font-size:.8rem;color:var(--m)}
+    .bar{width:100%;height:8px;background:#e2ebe5;border-radius:99px;overflow:hidden;margin-top:6px}
+    .fill{height:100%;background:var(--a);width:0%;transition:width .3s}
+    .fg{display:flex;flex-direction:column;gap:3px}
+    .fg label{font-size:.74rem;font-weight:600;color:var(--m)}
+    input,select{border:1px solid var(--b);border-radius:8px;padding:7px 10px;font-size:.86rem;background:#fff}
+    #njMap{height:380px;width:100%;border-radius:10px;border:1px solid var(--b);margin-top:8px;z-index:1}
+    .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+    .flts{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:8px;margin-bottom:10px}
+    @media(max-width:850px){.flts{grid-template-columns:1fr 1fr}.flts input{grid-column:1/-1}}
+    .cc{background:#fff;border:1px solid var(--b);border-radius:12px;padding:13px 15px;margin-bottom:9px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+    .cc.pl{background:var(--pl);border-color:#a5d6a7}
+    .cm{display:flex;align-items:flex-start;gap:11px;flex:1;min-width:240px}
+    .chk{width:24px;height:24px;border-radius:6px;border:2px solid var(--p);background:#fff;color:#fff;font-weight:800;cursor:pointer;flex-shrink:0;margin-top:2px}
+    .cc.pl .chk{background:var(--p)}
+    .bdg{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;background:#edf2ef;color:#36493e;margin:4px 5px 4px 0}
+    .b1{background:#e3f2fd;color:#0d47a1}.b2{background:#fff8e1;color:#8d6e00}.b3{background:var(--p);color:#fff}
+    .adr{font-size:.81rem;color:var(--m)}.adr a{color:var(--p);font-weight:600;text-decoration:none}
+    .bk{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:999}
+    .bk.open{display:flex}
+    .md{background:#fff;border-radius:14px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto;padding:18px}
+    .rg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:var(--bg);padding:10px;border-radius:10px;margin:12px 0}
+    .full{grid-column:1/-1}
+    .ri{border:1px solid var(--b);border-radius:8px;padding:9px;display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:.84rem}
+  </style>
 </head>
 <body>
   <div id="app"></div>
-  <script src="https://cloudflare.com"></script>
-  <script src="courses.js"></script>
-  <script src="app.js"></script>
+
+  <script>
+    const RAW_1 = `1|Darlington Golf Course|Bergen|Northern NJ|277 Campgaw Rd, Mahwah, NJ 07430|County|0|41.0762|-74.1871
+2|Old Tappan Golf Course|Bergen|Northern NJ|83 DeWolf Rd, Old Tappan, NJ 07675|Municipal|0|41.0154|-73.9882
+3|Orchard Hills Golf Course|Bergen|Northern NJ|404 Paramus Rd, Paramus, NJ 07652|County|0|40.9576|-74.0843
+4|Overpeck Golf Course|Bergen|Northern NJ|273 E Cedar Ln, Teaneck, NJ 07666|County|0|40.8845|-73.9968
+5|Paramus Golf Course|Bergen|Northern NJ|314 Paramus Rd, Paramus, NJ 07652|Municipal|0|40.9461|-74.0815
+6|River Vale Country Club|Bergen|Northern NJ|660 Rivervale Rd, River Vale, NJ 07675|Municipal|0|41.0068|-74.0118
+7|Rockleigh Golf Course (Blue/Red/White)|Bergen|Northern NJ|15 Paris Ave, Rockleigh, NJ 07647|County|0|41.0012|-73.9365
+8|Soldier Hill Golf Course|Bergen|Northern NJ|99 Palisade Ave, Emerson, NJ 07630|County|0|40.9715|-74.0279
+9|Valley Brook Golf Course|Bergen|Northern NJ|15 Rivervale Rd, River Vale, NJ 07675|County|0|40.9854|-74.0156
+10|East Orange Golf Course|Essex|Northern NJ|440 Parsonage Hill Rd, Short Hills, NJ 07078|Municipal|1|40.7589|-74.3312
+11|Francis A. Byrne Golf Course|Essex|Northern NJ|1100 Pleasant Valley Way, West Orange, NJ 07052|County|1|40.7885|-74.2741
+12|Hendricks Field Golf Course|Essex|Northern NJ|220 Franklin Ave, Belleville, NJ 07109|County|1|40.7932|-74.1725
+13|Rock Spring Golf Club|Essex|Northern NJ|90 Rock Spring Rd, West Orange, NJ 07052|Municipal|0|40.7712|-74.2638
+14|Weequahic Park Golf Course|Essex|Northern NJ|1 Thomas Carmichael Dr, Newark, NJ 07112|County|0|40.7042|-74.2028
+15|Skyway Golf Course|Hudson|Northern NJ|515 Duncan Ave, Jersey City, NJ 07306|County|0|40.7335|-74.0934
+16|Berkshire Valley Golf Course|Morris|Northern NJ|28 Cozy Lake Rd, Oak Ridge, NJ 07438|County|0|41.0085|-74.5421
+17|Bowling Green Golf Club|Morris|Northern NJ|53 Schoolhouse Rd, Oak Ridge, NJ 07438|Daily-Fee|0|41.0234|-74.5162
+18|Flanders Valley Golf Course (Blue/Gold/Red/White)|Morris|Northern NJ|81 Pleasant Hill Rd, Flanders, NJ 07836|County|0|40.8482|-74.6915
+19|Knoll Country Club East|Morris|Northern NJ|1130 Greenbank Rd, Boonton, NJ 07005|Municipal|1|40.8891|-74.3824
+20|Meadows Golf Club|Morris|Northern NJ|79 Two Bridges Rd, Lincoln Park, NJ 07035|Daily-Fee|0|40.9165|-74.2891
+21|Mt Freedom Golf|Morris|Northern NJ|1275 Sussex Turnpike, Randolph, NJ 07869|Daily-Fee|0|40.8351|-74.5882
+22|Pinch Brook Golf Course|Morris|Northern NJ|234 Ridgedale Ave, Florham Park, NJ 07932|County|1|40.7852|-74.3912
+23|Sunset Valley Golf Course|Morris|Northern NJ|47 W Sunset Rd, Pompton Plains, NJ 07444|County|1|40.9642|-74.3168
+24|Twin Willows Par 3 Golf Course|Morris|Northern NJ|167 Ryerson Rd, Lincoln Park, NJ 07035|Daily-Fee|0|40.9231|-74.3015
+25|Preakness Valley Golf Course (East & West)|Passaic|Northern NJ|209 Totowa Rd, Wayne, NJ 07470|County|0|40.9238|-74.2345
+26|Ballyowen Golf Club|Sussex|Northern NJ|137 Wheatsworth Rd, Hamburg, NJ 07419|Daily-Fee|1|41.1685|-74.5682
+27|Black Bear Golf Course|Sussex|Northern NJ|138 NJ-23, Franklin, NJ 07416|Daily-Fee|1|41.1325|-74.5812
+28|Cascades Golf Club|Sussex|Northern NJ|1 Wild Turkey Way, Hamburg, NJ 07419|Daily-Fee|1|41.1742|-74.5491
+29|Crystal Springs Golf Club|Sussex|Northern NJ|1 Wild Turkey Way, Hamburg, NJ 07419|Daily-Fee|1|41.1765|-74.5518
+30|Farmstead Golf and Country Club|Sussex|Northern NJ|88 Lawrence Rd, Lafayette, NJ 07848|Daily-Fee|0|41.0962|-74.6985
+31|Great Gorge Country Club|Sussex|Northern NJ|414 County Rd 517, Vernon Township, NJ 07462|Daily-Fee|0|41.1895|-74.5182
+32|Hidden Acres Golf Course|Sussex|Northern NJ|510 Route 206, Hainesville, NJ 07826|Daily-Fee|0|41.2582|-74.8124
+33|High Point Golf Club|Sussex|Northern NJ|342 Shore Dr, Montague, NJ 07827|Daily-Fee|0|41.3185|-74.7642
+34|Lake Lackawanna Golf Course|Sussex|Northern NJ|144 Lake Lackawanna Dr, Stanhope, NJ 07874|Daily-Fee|0|40.9312|-74.7025
+35|Minerals Golf Club|Sussex|Northern NJ|2 Chamonix Dr, Vernon Township, NJ 07462|Daily-Fee|1|41.1924|-74.5285
+36|SkyView Golf Club|Sussex|Northern NJ|226 Lafayette Rd, Sparta, NJ 07871|Daily-Fee|0|41.0642|-74.6485
+37|Wild Turkey Golf Club|Sussex|Northern NJ|1 Wild Turkey Way, Hamburg, NJ 07419|Daily-Fee|1|41.1721|-74.5462
+38|Ash Brook Golf Course & Par 3|Union|Northern NJ|1210 Raritan Rd, Scotch Plains, NJ 07076|County|0|40.6254|-74.3542
+39|Galloping Hill Golf Course & Learning Center|Union|Northern NJ|3 Golf Dr, Kenilworth, NJ 07033|County|1|40.6812|-74.2795
+40|Hyatt Hills Golf Complex|Union|Northern NJ|1300 Raritan Rd, Clark, NJ 07066|Municipal|1|40.6215|-74.3318
+41|Scotch Hills Country Club|Union|Northern NJ|820 Jerusalem Rd, Scotch Plains, NJ 07076|Municipal|0|40.6485|-74.3842
+42|Blair Academy Golf Course|Warren|Northern NJ|2 Park St, Blairstown, NJ 07825|Daily-Fee|0|40.9852|-74.9585
+43|Fairway Valley Golf Club|Warren|Northern NJ|754 Rte 57, Washington, NJ 07882|Daily-Fee|0|40.7685|-74.9512
+44|Harkers Hollow Golf Club|Warren|Northern NJ|950 Uniontown Rd, Phillipsburg, NJ 08865|Daily-Fee|0|40.7285|-75.1242
+45|Rock Ridge Golf Course|Warren|Northern NJ|1177 Rockport Rd, Hackettstown, NJ 07840|Daily-Fee|0|40.8185|-74.8412
+46|The Architects Golf Club|Warren|Northern NJ|700 Strykers Rd, Phillipsburg, NJ 08865|Daily-Fee|0|40.6942|-75.1385
+47|Beaver Brook Country Club|Hunterdon|Central NJ|25 Country Club Dr, Annandale, NJ 08801|Daily-Fee|1|40.6385|-74.8842
+48|Heron Glen Golf Course|Hunterdon|Central NJ|110 State Rte 202, Ringoes, NJ 08551|County|0|40.4485|-74.8542
+49|High Bridge Hills Golf Club|Hunterdon|Central NJ|203 Cregar Rd, High Bridge, NJ 08829|Municipal|0|40.6742|-74.8812
+50|Bunker Hill Golf Course|Mercer|Central NJ|220 Bunker Hill Rd, Princeton, NJ 08540|Daily-Fee|0|40.4215|-74.6342
+51|Cranbury Golf Club|Mercer|Central NJ|49 Southfield Rd, West Windsor Township, NJ 08550|Daily-Fee|1|40.3085|-74.5782
+52|Hopewell Valley Golf and Country Club|Mercer|Central NJ|114 Pennington-Hopewell Rd, Hopewell, NJ 08525|County|0|40.3642|-74.7785
+53|Mercer Oaks Golf Course (East & West)|Mercer|Central NJ|725 Village Rd W, West Windsor Township, NJ 08550|County|0|40.2885|-74.6242
+54|Mountain View Golf Course|Mercer|Central NJ|850 Bear Tavern Rd, Ewing Township, NJ 08628|County|0|40.2842|-74.8142
+55|Princeton Country Club|Mercer|Central NJ|1 Wheeler Way, Princeton, NJ 08540|County|1|40.3242|-74.6485
+56|Clearbrook Golf Club|Middlesex|Central NJ|1 Clearbrook Dr, Monroe Township, NJ 08831|Daily-Fee|0|40.3215|-74.4582
+57|Concordia Golf Club|Middlesex|Central NJ|1 Clubhouse Dr, Monroe Township, NJ 08831|Daily-Fee|0|40.3142|-74.4642
+58|Meadows at Middlesex|Middlesex|Central NJ|70 Hunters Glen Dr, Plainsboro Township, NJ 08536|County|0|40.3342|-74.5685
+59|Old Bridge Golf Club at The Rose|Middlesex|Central NJ|151 Lambertson Rd, Matawan, NJ 07747|Municipal|0|40.4085|-74.2742
+60|Plainfield West 9|Middlesex|Central NJ|1591 Woodland Ave, Edison, NJ 08820|Daily-Fee|0|40.5942|-74.3915
+61|Raritan Landing Golf Course|Middlesex|Central NJ|491 Sidney Rd, Piscataway, NJ 08854|County|1|40.5342|-74.4742
+62|Rutgers University Golf Course|Middlesex|Central NJ|777 Hoes Ln W, Piscataway, NJ 08854|Daily-Fee|0|40.5242|-74.4685
+63|Tamarack Golf Course (East & West)|Middlesex|Central NJ|97 Hardenburg Ln, East Brunswick, NJ 08816|County|1|40.4342|-74.4342
+64|Bel-Aire Golf Course|Monmouth|Central NJ|3120 Allaire Rd, Wall Township, NJ 07719|County|0|40.1585|-74.0842
+65|Charleston Springs Golf Course (North & South)|Monmouth|Central NJ|101 Woodville Rd, Millstone Township, NJ 08535|County|0|40.2242|-74.3742
+66|Colts Neck Golf Club|Monmouth|Central NJ|50 Flock Rd, Colts Neck, NJ 07722|Daily-Fee|0|40.2785|-74.1642
+67|Cream Ridge Golf Club|Monmouth|Central NJ|181 Rte 539, Cream Ridge, NJ 08514|Daily-Fee|0|40.1342|-74.5142
+68|Cruz Golf Country Club|Monmouth|Central NJ|55 Birdsall Rd, Farmingdale, NJ 07727|Daily-Fee|0|40.2042|-74.1742
+69|Gambler Ridge Golf Club|Monmouth|Central NJ|121 Burlington Path Rd, Cream Ridge, NJ 08514|Daily-Fee|0|40.1485|-74.4942
+70|Hominy Hill Golf Course|Monmouth|Central NJ|92 Mercer Rd, Colts Neck, NJ 07722|County|0|40.2585|-74.1742
+71|Howell Park Golf Course|Monmouth|Central NJ|405 Squankum Yellowbrook Rd, Farmingdale, NJ 07727|County|0|40.1742|-74.1842
+72|Knob Hill Golf Club|Monmouth|Central NJ|1 Shinnecock Dr, Manalapan Township, NJ 07726|Daily-Fee|1|40.2642|-74.3542`;
+
+    const RAW_2 = `73|Old Orchard Country Club|Monmouth|Central NJ|54 Monmouth Rd, Eatontown, NJ 07724|Daily-Fee|0|40.2842|-74.0442
+74|Pebble Creek Golf Club|Monmouth|Central NJ|224 County Rd 537, Colts Neck, NJ 07722|Daily-Fee|0|40.2942|-74.1442
+75|Pine Brook Golf Course|Monmouth|Central NJ|1 Covered Bridge Blvd, Manalapan Township, NJ 07726|County|0|40.3142|-74.3242
+76|Quail Ridge Golf World|Monmouth|Central NJ|4130 Hurley Pond Rd, Wall Township, NJ 07719|Daily-Fee|0|40.1685|-74.1142
+77|Shark River Golf Course|Monmouth|Central NJ|320 Old Corlies Ave, Neptune City, NJ 07753|County|0|40.2042|-74.0442
+78|Spring Meadow Golf Course|Monmouth|Central NJ|4181 Atlantic Ave, Farmingdale, NJ 07727|State|0|40.1642|-74.1342
+79|Suneagles Golf Club|Monmouth|Central NJ|2000 Lowther Dr, Eatontown, NJ 07724|Daily-Fee|0|40.3042|-74.0642
+80|William F. Larkin Golf Course at Colonial Terrace|Monmouth|Central NJ|1003 Wickapecko Dr, Ocean Township, NJ 07712|Municipal|0|40.2442|-74.0242
+81|Fox Hollow Golf Club|Somerset|Central NJ|59 Fox Chase Run, Branchburg, NJ 08876|Daily-Fee|1|40.5942|-74.7142
+82|Green Knoll Golf Course|Somerset|Central NJ|587 Garretson Rd, Bridgewater, NJ 08807|County|1|40.5842|-74.6142
+83|Mattawang Golf Club|Somerset|Central NJ|295 Township Line Rd, Belle Mead, NJ 08502|Daily-Fee|1|40.4842|-74.6642
+84|Neshanic Valley Golf Course (Academy/Lake/Meadow/Ridge)|Somerset|Central NJ|2301 S Branch Rd, Neshanic Station, NJ 08853|County|0|40.5142|-74.7142
+85|Quail Brook Golf Course|Somerset|Central NJ|625 New Brunswick Rd, Somerset, NJ 08873|County|0|40.5185|-74.5442
+86|Royce Brook Golf Club|Somerset|Central NJ|201 Hamilton Rd, Hillsborough Township, NJ 08844|Daily-Fee|1|40.4942|-74.6142
+87|Spooky Brook Golf Course|Somerset|Central NJ|582 Elizabeth Ave, Somerset, NJ 08873|County|1|40.5042|-74.5342
+88|Warrenbrook Golf Course|Somerset|Central NJ|500 Warrenville Rd, Warren, NJ 07059|County|0|40.6242|-74.4942
+89|Ballamor Golf Club|Atlantic|Southern & Shore NJ|6071 English Creek Ave, Egg Harbor Township, NJ 08234|Daily-Fee|0|39.3742|-74.6242
+90|Blue Heron Pines Golf Club|Atlantic|Southern & Shore NJ|550 Country Club Dr, Egg Harbor City, NJ 08215|Daily-Fee|0|39.4942|-74.5942
+91|Brigantine Golf Links|Atlantic|Southern & Shore NJ|1075 N Shore Dr, Brigantine, NJ 08203|Municipal|0|39.4185|-74.3642
+92|Buena Vista Country Club|Atlantic|Southern & Shore NJ|301 Country Club Ln, Buena, NJ 08310|Daily-Fee|0|39.5142|-74.9242
+93|Frog Rock Country Club|Atlantic|Southern & Shore NJ|755 S White Horse Pike, Hammonton, NJ 08037|Daily-Fee|0|39.6242|-74.7842
+94|Green Tree Golf Course|Atlantic|Southern & Shore NJ|1030 Somers Point Mays Landing Rd, Egg Harbor Township, NJ 08234|County|0|39.4042|-74.6542
+95|Hamilton Trails Golf Course|Atlantic|Southern & Shore NJ|620 Harbor Ave, Mays Landing, NJ 08330|Daily-Fee|0|39.4342|-74.7142
+96|Harbor Pines Golf Club|Atlantic|Southern & Shore NJ|500 St Andrews Dr, Egg Harbor Township, NJ 08234|Daily-Fee|0|39.3642|-74.6042
+97|Latona Country Club|Atlantic|Southern & Shore NJ|828 Oak Rd, Buena, NJ 08310|Daily-Fee|0|39.5042|-74.9342
+98|Mays XII|Atlantic|Southern & Shore NJ|1855 Cates Rd, Mays Landing, NJ 08330|Daily-Fee|0|39.4742|-74.6842
+99|McCullough's Emerald Golf Links|Atlantic|Southern & Shore NJ|3016 Ocean Heights Ave, Egg Harbor Township, NJ 08234|Municipal|0|39.3685|-74.5842
+100|Pinelands Golf Club|Atlantic|Southern & Shore NJ|887 S Mays Landing Rd, Hammonton, NJ 08037|Daily-Fee|0|39.5842|-74.7642
+101|Pomona Golf and Country Club|Atlantic|Southern & Shore NJ|400 W Moss Mill Rd, Egg Harbor City, NJ 08215|Daily-Fee|0|39.4842|-74.5642
+102|Seaview Golf Resort (Bay & Pines)|Atlantic|Southern & Shore NJ|401 S New York Rd, Galloway, NJ 08205|Daily-Fee|0|39.4442|-74.4742
+103|Twisted Dune Golf Club|Atlantic|Southern & Shore NJ|2101 Ocean Heights Ave, Egg Harbor Township, NJ 08234|Daily-Fee|0|39.3785|-74.5742
+104|Vineyard National at Renault|Atlantic|Southern & Shore NJ|72 N Bremen Ave, Egg Harbor City, NJ 08215|Daily-Fee|0|39.5342|-74.6042
+105|Deerwood Country Club|Burlington|Southern & Shore NJ|845 Woodlane Rd, Westampton, NJ 08060|Daily-Fee|0|40.0142|-74.8242
+106|Golden Pheasant Golf Club|Burlington|Southern & Shore NJ|141 Country Club Dr, Lumberton, NJ 08048|Daily-Fee|0|39.9442|-74.8042
+107|Hanover Golf Club|Burlington|Southern & Shore NJ|133 Larrison Rd, Wrightstown, NJ 08562|Daily-Fee|0|40.0442|-74.5942
+108|Indian Spring Country Club|Burlington|Southern & Shore NJ|115 S Elmwood Rd, Marlton, NJ 08053|Municipal|0|39.8842|-74.9142
+109|Ramblewood Country Club (Blue/Red/White)|Burlington|Southern & Shore NJ|200 Country Club Pkwy, Mt Laurel Township, NJ 08054|Daily-Fee|0|39.9242|-74.9542
+110|Rancocas Golf Club|Burlington|Southern & Shore NJ|12 Club Ridge Ln, Willingboro, NJ 08046|Daily-Fee|0|40.0185|-74.8842
+111|Springfield Golf Center|Burlington|Southern & Shore NJ|855 Jacksonville-Mount Holly Rd, Mt Holly, NJ 08060|Daily-Fee|0|40.0242|-74.7642
+112|The Links Golf Club|Burlington|Southern & Shore NJ|100 Majic Way, Marlton, NJ 08053|Daily-Fee|0|39.8742|-74.9242
+113|Kresson Golf Course|Camden|Southern & Shore NJ|298 Kresson-Gibbsboro Rd, Voorhees Township, NJ 08043|Daily-Fee|0|39.8542|-74.9542
+114|Pennsauken Country Club|Camden|Southern & Shore NJ|3800 Haddonfield Rd, Pennsauken Township, NJ 08109|Municipal|0|39.9442|-75.0442
+115|Valleybrook Country Club|Camden|Southern & Shore NJ|200 Golfview Dr, Blackwood, NJ 08012|Municipal|0|39.8042|-75.0442
+116|Avalon Golf Club|Cape May|Southern & Shore NJ|1510 Rte 9 N, Cape May Court House, NJ 08210|Daily-Fee|0|39.1142|-74.7942
+117|Big Little 9|Cape May|Southern & Shore NJ|700 Rte 9 N, Cape May Court House, NJ 08210|Daily-Fee|0|39.0942|-74.8042
+118|Cape May National Golf Club|Cape May|Southern & Shore NJ|834 Florence Ave, Cape May, NJ 08204|Daily-Fee|0|38.9642|-74.9142
+119|Cape May Par 3 and Driving Range|Cape May|Southern & Shore NJ|2386 Rte 9 S, Rio Grande, NJ 08242|Daily-Fee|0|39.0142|-74.8742
+120|Heritage Links Golf Club|Cape May|Southern & Shore NJ|1375 Rte 9, Ocean View, NJ 08230|Daily-Fee|0|39.1742|-74.7442
+121|Ocean City Municipal Golf Course|Cape May|Southern & Shore NJ|2600 Bay Ave, Ocean City, NJ 08226|Municipal|0|39.2642|-74.6042
+122|Pines at Clermont Golf Club|Cape May|Southern & Shore NJ|358 Kings Hwy, Cape May Court House, NJ 08210|Daily-Fee|0|39.1542|-74.7642
+123|Shore Gate Golf Club|Cape May|Southern & Shore NJ|35 School House Ln, Ocean View, NJ 08230|Daily-Fee|0|39.1842|-74.7442
+124|Eastlyn Golf Course|Cumberland|Southern & Shore NJ|4049 Italia Ave, Vineland, NJ 08361|Daily-Fee|0|39.4642|-74.9642
+125|Wheat Road Golf|Cumberland|Southern & Shore NJ|1053 E Wheat Rd, Vineland, NJ 08360|Daily-Fee|0|39.5042|-74.9942
+126|Pitman Golf Course|Gloucester|Southern & Shore NJ|501 Pitman Rd, Sewell, NJ 08080|County|0|39.7442|-75.1142
+127|RiverWinds Golf and Tennis Club|Gloucester|Southern & Shore NJ|270 Eagle Point Rd, West Deptford, NJ 08086|Municipal|0|39.8642|-75.1842
+128|Washington Township Municipal Golf Course|Gloucester|Southern & Shore NJ|205 Fries Mill Rd, Turnersville, NJ 08012|Municipal|0|39.7542|-75.0642
+129|Wedgwood Country Club|Gloucester|Southern & Shore NJ|200 Hurffville Rd, Turnersville, NJ 08012|Daily-Fee|0|39.7642|-75.0842
+130|Westwood Golf Club|Gloucester|Southern & Shore NJ|850 Kings Hwy, Woodbury, NJ 08096|Daily-Fee|0|39.8142|-75.1742
+131|White Oaks Country Club|Gloucester|Southern & Shore NJ|2951 Dutch Mill Rd, Newfield, NJ 08344|Daily-Fee|0|39.5642|-75.0042
+132|Bay-Lea Golf Course|Ocean|Southern & Shore NJ|1536 Bay Ave, Toms River, NJ 08753|Municipal|0|39.9842|-74.1642
+133|Cedar Creek Golf Course|Ocean|Southern & Shore NJ|509 Tilton Blvd, Bayville, NJ 08721|County|0|39.8942|-74.1642
+134|Eagle Ridge Golf Club (Links/Pines/Ridge)|Ocean|Southern & Shore NJ|2 Augusta Blvd, Lakewood, NJ 08701|Daily-Fee|0|40.0642|-74.2442
+135|Lakewood Country Club|Ocean|Southern & Shore NJ|145 Country Club Dr, Lakewood, NJ 08701|Daily-Fee|0|40.0942|-74.1942
+136|LBI National Golf and Resort|Ocean|Southern & Shore NJ|99 Golf View Dr, Little Egg Harbor Township, NJ 08087|Daily-Fee|0|39.6142|-74.3442
+137|Ocean Acres Country Club|Ocean|Southern & Shore NJ|925 Buccaneer Ln, Manahawkin, NJ 08050|Daily-Fee|0|39.7142|-74.2642
+138|Ocean County Golf Course at Atlantis|Ocean|Southern & Shore NJ|261 Country Club Blvd, Little Egg Harbor Township, NJ 08087|County|0|39.5842|-74.3542
+139|Ocean County Golf Course at Forge Pond|Ocean|Southern & Shore NJ|301 Chambers Bridge Rd, Brick Township, NJ 08723|County|0|40.0642|-74.1342
+140|Centerton Golf Club|Salem|Southern & Shore NJ|1016 Almond Rd, Pittsgrove, NJ 08318|Daily-Fee|0|39.5242|-75.2042
+141|Running Deer Golf Club|Salem|Southern & Shore NJ|1111 Parvin Mill Rd, Pittsgrove, NJ 08318|Daily-Fee|0|39.5342|-75.1442
+142|Town and Country Golf Links|Salem|Southern & Shore NJ|197 East Ave, Woodstown, NJ 08098|Daily-Fee|0|39.6542|-75.3142`;
+
+    const DEFAULT_COURSES = (RAW_1 + "\n" + RAW_2).trim().split("\n").map(line => {
+      const p = line.split("|");
+      return {
+        id: Number(p[0]),
+        name: p[1],
+        county: p[2],
+        region: p[3],
+        address: p[4],
+        type: p[5],
+        played: p[6] === "1",
+        lat: Number(p[7]),
+        lng: Number(p[8]),
+        rounds: []
+      };
+    });
+
+    (function () {
+      const KEY = "nj_golf_tracker_v7";
+      let state = { profile: { name: "", hcp: "" }, courses: [] };
+      let activeId = null, map = null, layer = null;
+
+      function el(tag, props, txt) {
+        const n = document.createElement(tag);
+        if (props) Object.keys(props).forEach(k => {
+          const v = props[k];
+          if (k === "cls") n.className = v;
+          else if (k.startsWith("on")) n[k] = v;
+          else n.setAttribute(k, v);
+        });
+        if (txt !== undefined) n.textContent = txt;
+        return n;
+      }
+
+      function load() {
+        try {
+          const p = JSON.parse(localStorage.getItem(KEY) || "null");
+          if (p && Array.isArray(p.courses) && p.courses.length) {
+            state = p;
+            return;
+          }
+        } catch (e) {}
+        state.courses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+        save();
+      }
+
+      function save() {
+        localStorage.setItem(KEY, JSON.stringify(state));
+      }
+
+      function saveProf() {
+        state.profile.name = document.getElementById("gN").value;
+        state.profile.hcp = document.getElementById("gH").value;
+        save();
+        updateStats();
+      }
+
+      function friendMode() {
+        if (!confirm("Reset all courses to unplayed (0/142) and clear logged rounds?")) return;
+        state.courses.forEach(c => { c.played = false; c.rounds = []; });
+        save();
+        refresh();
+      }
+
+      function restoreDefault() {
+        if (!confirm("Restore your original 25 played courses?")) return;
+        state.courses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+        save();
+        refresh();
+      }
+
+      function initMap() {
+        if (typeof L === "undefined") return;
+        map = L.map("njMap").setView([40.15, -74.55], 8);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 18,
+          attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(map);
+        layer = L.layerGroup().addTo(map);
+      }
+
+      function renderMap(list) {
+        if (!map || !layer) return;
+        layer.clearLayers();
+        list.forEach(c => {
+          if (!c.lat || !c.lng) return;
+          const marker = L.circleMarker([c.lat, c.lng], {
+            radius: 7,
+            fillColor: c.played ? "#2e7d32" : "#78909c",
+            color: "#ffffff",
+            weight: 1.5,
+            opacity: 1,
+            fillOpacity: 0.9
+          });
+          marker.bindPopup(
+            `<strong>${c.name}</strong><br>${c.county} County (${c.type})<br>` +
+            `Status: <strong>${c.played ? "Played" : "Unplayed"}</strong>`
+          );
+          marker.addTo(layer);
+        });
+      }
+
+      function updateStats() {
+        const total = state.courses.length;
+        const playedCount = state.courses.filter(c => c.played).length;
+        const pct = total ? Math.round((playedCount / total) * 100) : 0;
+
+        document.getElementById("stP").textContent = `${playedCount} / ${total}`;
+        document.getElementById("stPct").textContent = `${pct}% completed`;
+        document.getElementById("stF").style.width = `${pct}%`;
+
+        const allRounds = [];
+        state.courses.forEach(c => {
+          (c.rounds || []).forEach(r => allRounds.push({ ...r, course: c.name }));
+        });
+
+        const baseHcp = parseFloat(state.profile.hcp);
+        document.getElementById("stS").textContent = !isNaN(baseHcp) ? `Starting: ${baseHcp.toFixed(1)}` : "Starting: Not set";
+        document.getElementById("stR").textContent = `${allRounds.length} scored round${allRounds.length === 1 ? "" : "s"} logged`;
+
+        if (allRounds.length) {
+          const best = allRounds.reduce((a, b) => (a.score < b.score ? a : b));
+          document.getElementById("stBest").textContent = `${best.score} (${best.course})`;
+
+          const diffs = allRounds
+            .map(r => ((r.score - (r.rating || 71.0)) * 113) / (r.slope || 125))
+            .sort((a, b) => a - b);
+          const take = diffs.slice(0, Math.min(8, diffs.length));
+          const est = (take.reduce((s, d) => s + d, 0) / take.length) * 0.96;
+
+          document.getElementById("stH").textContent = est.toFixed(1);
+          document.getElementById("stB").textContent = `Based on ${allRounds.length} round${allRounds.length === 1 ? "" : "s"}`;
+
+          if (!isNaN(baseHcp)) {
+            const delta = est - baseHcp;
+            document.getElementById("stT").textContent = `${delta > 0 ? "+" : ""}${delta.toFixed(1)}`;
+          } else {
+            document.getElementById("stT").textContent = "—";
+          }
+        } else {
+          document.getElementById("stBest").textContent = "—";
+          document.getElementById("stH").textContent = !isNaN(baseHcp) ? baseHcp.toFixed(1) : "—";
+          document.getElementById("stB").textContent = "Log scored rounds or set baseline";
+          document.getElementById("stT").textContent = "—";
+        }
+      }
+
+      function togglePlayed(id) {
+        const c = state.courses.find(x => x.id === id);
+        if (!c) return;
+        c.played = !c.played;
+        save();
+        refresh();
+      }
+
+      function openMdl(id) {
+        activeId = id;
+        const c = state.courses.find(x => x.id === id);
+        if (!c) return;
+        document.getElementById("mT").textContent = c.name;
+        document.getElementById("mS").textContent = `${c.county} County • ${c.region} • ${c.type}`;
+        renderRounds(c);
+        document.getElementById("mdl").classList.add("open");
+      }
+
+      function closeMdl() {
+        activeId = null;
+        document.getElementById("mdl").classList.remove("open");
+      }
+
+      function renderRounds(c) {
+        const box = document.getElementById("rList");
+        box.innerHTML = "";
+        const rounds = c.rounds || [];
+        if (!rounds.length) {
+          box.appendChild(el("div", { cls: "sub" }, "No rounds logged at this course yet."));
+          return;
+        }
+        rounds.forEach((r, idx) => {
+          const row = el("div", { cls: "ri" });
+          row.appendChild(el("div", null, `${r.date || "No date"} — Score: ${r.score} (Rating ${r.rating}, Slope ${r.slope})${r.notes ? " • " + r.notes : ""}`));
+          row.appendChild(el("button", {
+            cls: "btn bd sm",
+            onclick: () => {
+              c.rounds.splice(idx, 1);
+              save();
+              renderRounds(c);
+              refresh();
+            }
+          }, "Delete"));
+          box.appendChild(row);
+        });
+      }
+
+      function addRound() {
+        const c = state.courses.find(x => x.id === activeId);
+        if (!c) return;
+        const score = Number(document.getElementById("rSc").value);
+        if (!score || score < 40 || score > 200) {
+          alert("Enter a valid score (40–200).");
+          return;
+        }
+        const date = document.getElementById("rDt").value || new Date().toISOString().slice(0, 10);
+        const rating = Number(document.getElementById("rRt").value) || 71.0;
+        const slope = Number(document.getElementById("rSl").value) || 125;
+        const notes = document.getElementById("rNt").value.trim();
+
+        if (!Array.isArray(c.rounds)) c.rounds = [];
+        c.rounds.unshift({ date, score, rating, slope, notes });
+        c.played = true;
+
+        document.getElementById("rSc").value = "";
+        document.getElementById("rNt").value = "";
+        save();
+        renderRounds(c);
+        refresh();
+      }
+
+      function refresh() {
+        const q = document.getElementById("fQ").value.trim().toLowerCase();
+        const r = document.getElementById("fR").value;
+        const cty = document.getElementById("fC").value;
+        const t = document.getElementById("fT").value;
+        const s = document.getElementById("fS").value;
+
+        const filtered = state.courses.filter(c => {
+          if (r !== "ALL" && c.region !== r) return false;
+          if (cty !== "ALL" && c.county !== cty) return false;
+          if (t !== "ALL" && c.type !== t) return false;
+          if (s === "PLAYED" && !c.played) return false;
+          if (s === "UNPLAYED" && c.played) return false;
+          if (q && !(c.name + " " + c.county + " " + c.address).toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        document.getElementById("meta").textContent = `Showing ${filtered.length} of ${state.courses.length} courses`;
+
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        filtered.forEach(c => {
+          const card = el("div", { cls: "cc" + (c.played ? " pl" : "") });
+          const left = el("div", { cls: "cm" });
+          const chk = el("button", { cls: "chk", onclick: () => togglePlayed(c.id) }, c.played ? "✓" : "");
+          const info = el("div");
+          info.appendChild(el("div", { style: "font-weight:700;font-size:.97rem" }, `${c.id}. ${c.name}`));
+
+          const badges = el("div");
+          badges.appendChild(el("span", { cls: "bdg b1" }, `${c.county} County`));
+          badges.appendChild(el("span", { cls: "bdg" }, c.region));
+          badges.appendChild(el("span", { cls: "bdg b2" }, c.type));
+          if ((c.rounds || []).length) {
+            badges.appendChild(el("span", { cls: "bdg b3" }, `${c.rounds.length} round${c.rounds.length === 1 ? "" : "s"}`));
+          }
+          info.appendChild(badges);
+
+          const adr = el("div", { cls: "adr" });
+          adr.appendChild(document.createTextNode(c.address + " • "));
+          adr.appendChild(el("a", {
+            href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(c.name + " " + c.address),
+            target: "_blank",
+            rel: "noopener"
+          }, "Google Maps ↗"));
+          info.appendChild(adr);
+
+          left.appendChild(chk);
+          left.appendChild(info);
+
+          const right = el("div");
+          right.appendChild(el("button", { cls: "btn bo sm", onclick: () => openMdl(c.id) }, "Log Score / Rounds"));
+
+          card.appendChild(left);
+          card.appendChild(right);
+          list.appendChild(card);
+        });
+
+        updateStats();
+        renderMap(filtered);
+      }
+
+      function dl(filename, text, mime) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+        a.download = filename;
+        a.click();
+      }
+
+      function csv() {
+        const rows = [["ID", "Course", "County", "Region", "Type", "Played", "Rounds", "Address"]];
+        state.courses.forEach(c => {
+          rows.push([
+            c.id,
+            `"${c.name.replace(/"/g, '""')}"`,
+            c.county,
+            c.region,
+            c.type,
+            c.played ? "Yes" : "No",
+            (c.rounds || []).length,
+            `"${c.address.replace(/"/g, '""')}"`
+          ]);
+        });
+        dl("nj-golf-tracker.csv", rows.map(r => r.join(",")).join("\n"), "text/csv");
+      }
+
+      function backup() {
+        dl("nj-golf-tracker-backup.json", JSON.stringify(state, null, 2), "application/json");
+      }
+
+      function restore(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (!parsed || !Array.isArray(parsed.courses)) throw new Error();
+            state = parsed;
+            save();
+            document.getElementById("gN").value = state.profile.name || "";
+            document.getElementById("gH").value = state.profile.hcp || "";
+            refresh();
+            alert("Backup restored!");
+          } catch (err) {
+            alert("Invalid JSON backup file.");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function ui() {
+        const root = document.getElementById("app");
+        root.innerHTML = "";
+
+        const hdr = el("header");
+        const hw = el("div", { cls: "wrap row" });
+        const tb = el("div");
+        tb.appendChild(el("h1", null, "⛳ NJ Public Golf Tracker"));
+        tb.appendChild(el("p", { style: "font-size:.88rem;opacity:.9" }, "All 142 New Jersey public, county, municipal & daily-fee courses"));
+
+        const ab = el("div", { cls: "row" });
+        ab.appendChild(el("button", { cls: "btn bl", onclick: csv }, "Export CSV"));
+        ab.appendChild(el("button", { cls: "btn bl", onclick: backup }, "Backup JSON"));
+        const fi = el("input", { type: "file", accept: ".json", style: "display:none", onchange: restore });
+        ab.appendChild(el("button", { cls: "btn bl", onclick: () => fi.click() }, "Restore"));
+        ab.appendChild(fi);
+
+        hw.appendChild(tb);
+        hw.appendChild(ab);
+        hdr.appendChild(hw);
+        root.appendChild(hdr);
+
+        const main = el("main", { cls: "wrap" });
+
+        const sg = el("section", { cls: "grid" });
+        sg.innerHTML = `
+          <div class="card"><div class="lbl">Courses Played</div><div class="val" id="stP">0 / 142</div><div class="sub" id="stPct">0% completed</div><div class="bar"><div class="fill" id="stF"></div></div></div>
+          <div class="card"><div class="lbl">Current Handicap (Est.)</div><div class="val" id="stH">—</div><div class="sub" id="stB">Log scored rounds or set baseline</div></div>
+          <div class="card"><div class="lbl">Handicap Trend</div><div class="val" id="stT">—</div><div class="sub" id="stS">Starting: Not set</div></div>
+          <div class="card"><div class="lbl">Best Round Logged</div><div class="val" id="stBest">—</div><div class="sub" id="stR">0 scored rounds logged</div></div>`;
+        main.appendChild(sg);
+
+        const pc = el("section", { cls: "card row", style: "margin-bottom:14px" });
+        const fl = el("div", { cls: "row" });
+        const g1 = el("div", { cls: "fg" });
+        g1.appendChild(el("label", null, "Golfer Name"));
+        g1.appendChild(el("input", { type: "text", id: "gN", placeholder: "e.g., Giovanny", value: state.profile.name || "", oninput: saveProf }));
+        const g2 = el("div", { cls: "fg" });
+        g2.appendChild(el("label", null, "Starting Handicap (Optional)"));
+        g2.appendChild(el("input", { type: "number", step: "0.1", id: "gH", placeholder: "e.g., 14.5", value: state.profile.hcp || "", oninput: saveProf }));
+        fl.appendChild(g1);
+        fl.appendChild(g2);
+
+        const mb = el("div", { cls: "row" });
+        mb.appendChild(el("button", { cls: "btn bo sm", onclick: friendMode }, "Friend Mode: Start at 0/142"));
+        mb.appendChild(el("button", { cls: "btn bo sm", onclick: restoreDefault }, "Restore Original 25"));
+        pc.appendChild(fl);
+        pc.appendChild(mb);
+        main.appendChild(pc);
+
+        const mw = el("section", { cls: "card", style: "margin-bottom:14px" });
+        const lg = el("div", { style: "font-size:.82rem;color:var(--m)" });
+        lg.innerHTML = `<strong>Interactive NJ Map:</strong> &nbsp;<i class="dot" style="background:#2e7d32"></i>Played &nbsp;&nbsp;<i class="dot" style="background:#78909c"></i>Unplayed`;
+        mw.appendChild(lg);
+        mw.appendChild(el("div", { id: "njMap" }));
+        main.appendChild(mw);
+
+        const fc = el("section", { cls: "card flts" });
+        fc.appendChild(el("input", { type: "text", id: "fQ", placeholder: "Search course, city, or address...", oninput: refresh }));
+        const addSel = (id, opts) => {
+          const s = el("select", { id, onchange: refresh });
+          opts.forEach(o => {
+            const p = o.split("|");
+            s.appendChild(el("option", { value: p[0] }, p[1]));
+          });
+          fc.appendChild(s);
+        };
+        addSel("fR", ["ALL|All Regions", "Northern NJ|Northern NJ", "Central NJ|Central NJ", "Southern & Shore NJ|Southern & Shore NJ"]);
+        const ctys = ["ALL|All Counties (21)"].concat(
+          Array.from(new Set(state.courses.map(c => c.county))).sort().map(c => c + "|" + c + " County")
+        );
+        addSel("fC", ctys);
+        addSel("fT", ["ALL|All Types", "County|County", "Municipal|Municipal", "Daily-Fee|Daily-Fee", "State|State"]);
+        addSel("fS", ["ALL|All Courses", "PLAYED|Played Only", "UNPLAYED|Unplayed Only"]);
+        main.appendChild(fc);
+
+        main.appendChild(el("div", { id: "meta", style: "font-size:.84rem;color:var(--m);margin-bottom:8px" }));
+        main.appendChild(el("section", { id: "list", style: "padding-bottom:40px" }));
+        root.appendChild(main);
+
+        const bk = el("div", { cls: "bk", id: "mdl", onclick: e => { if (e.target === bk) closeMdl(); } });
+        const md = el("div", { cls: "md" });
+        const mh = el("div", { cls: "row", style: "border-bottom:1px solid var(--b);padding-bottom:8px" });
+        const mi = el("div");
+        mi.appendChild(el("h2", { id: "mT", style: "font-size:1.1rem" }));
+        mi.appendChild(el("div", { id: "mS", cls: "sub" }));
+        mh.appendChild(mi);
+        mh.appendChild(el("button", { cls: "btn bo sm", onclick: closeMdl }, "✕ Close"));
+        md.appendChild(mh);
+
+        const rg = el("div", { cls: "rg" });
+        const d1 = el("div", { cls: "fg" }); d1.appendChild(el("label", null, "Date"));
+        d1.appendChild(el("input", { type: "date", id: "rDt", value: new Date().toISOString().slice(0, 10) }));
+        const d2 = el("div", { cls: "fg" }); d2.appendChild(el("label", null, "Score"));
+        d2.appendChild(el("input", { type: "number", id: "rSc", placeholder: "e.g., 86" }));
+        const d3 = el("div", { cls: "fg" }); d3.appendChild(el("label", null, "Course Rating"));
+        d3.appendChild(el("input", { type: "number", step: "0.1", id: "rRt", value: "71.0" }));
+        const d4 = el("div", { cls: "fg" }); d4.appendChild(el("label", null, "Slope Rating"));
+        d4.appendChild(el("input", { type: "number", id: "rSl", value: "125" }));
+        const d5 = el("div", { cls: "fg", style: "grid-column:span 2" }); d5.appendChild(el("label", null, "Notes (Optional)"));
+        d5.appendChild(el("input", { type: "text", id: "rNt", placeholder: "Tees, weather, highlights..." }));
+        const d6 = el("div", { cls: "full" });
+        d6.appendChild(el("button", { cls: "btn bp", style: "width:100%", onclick: addRound }, "+ Save Round"));
+        rg.append(d1, d2, d3, d4, d5, d6);
+        md.appendChild(rg);
+
+        md.appendChild(el("h3", { style: "font-size:.92rem;margin-bottom:8px" }, "Logged Rounds"));
+        md.appendChild(el("div", { id: "rList" }));
+        bk.appendChild(md);
+        root.appendChild(bk);
+      }
+
+      load();
+      ui();
+      initMap();
+      refresh();
+    })();
+  </script>
 </body>
 </html>
