@@ -370,7 +370,71 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">Rounds Logged</div>
-        <div class="stat-value" id="statRounds">0</div>
+        <div id="hcpBox" style="margin:10px 0;"><button type="button" onclick="showHcpBreakdown()" style="background:#0284c7;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Show Handicap Breakdown</button><div id="hcpDetails" style="margin-top:8px;font-size:13px;color:#334155;"></div></div>
+
+<div id="regionBar" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">
+  <button type="button" onclick="filterNJRegion('All',this)" class="reg-btn active" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#0f172a;color:#fff;cursor:pointer;">All Regions</button>
+  <button type="button" onclick="filterNJRegion('North',this)" class="reg-btn" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">North Jersey</button>
+  <button type="button" onclick="filterNJRegion('Central',this)" class="reg-btn" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Central Jersey</button>
+  <button type="button" onclick="filterNJRegion('South',this)" class="reg-btn" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">South Jersey</button>
+</div>
+<style>
+  @keyframes cardFlash { 0%,100% { box-shadow: none; } 50% { box-shadow: 0 0 0 4px #38bdf8; } }
+  .card-highlight { animation: cardFlash 1.2s ease-in-out 2; }
+</style>
+<script>
+const NJ_NORTH = /bergen|essex|hudson|morris|passaic|sussex|union|warren/i;
+const NJ_CENTRAL = /hunterdon|mercer|middlesex|monmouth|ocean|somerset/i;
+function getNJRegion(txt) {
+  if (NJ_NORTH.test(txt)) return 'North';
+  if (NJ_CENTRAL.test(txt)) return 'Central';
+  return 'South';
+}
+function filterNJRegion(region, btn) {
+  document.querySelectorAll('.reg-btn').forEach(b => { b.style.background='#fff'; b.style.color='#0f172a'; });
+  if (btn) { btn.style.background='#0f172a'; btn.style.color='#fff'; }
+  document.querySelectorAll('[data-course], .course-card, .card').forEach(card => {
+    if (card.closest('#regionBar') || card.querySelector('#f')) return;
+    const reg = getNJRegion(card.textContent);
+    card.style.display = (region === 'All' || reg === region) ? '' : 'none';
+  });
+}
+function jumpToScorecard(courseName) {
+  filterNJRegion('All', document.querySelector('.reg-btn'));
+  const cards = Array.from(document.querySelectorAll('[data-course], .course-card, .card'));
+  const target = cards.find(c => c.textContent.toLowerCase().includes(courseName.toLowerCase()));
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('card-highlight');
+    void target.offsetWidth;
+    target.classList.add('card-highlight');
+  }
+}
+document.addEventListener('click', e => {
+  const popup = e.target.closest('.leaflet-popup-content');
+  if (popup && e.target.dataset.jump) {
+    e.preventDefault();
+    jumpToScorecard(e.target.dataset.jump);
+  }
+});
+const popupObserver = new MutationObserver(() => {
+  document.querySelectorAll('.leaflet-popup-content').forEach(p => {
+    if (p.querySelector('.jump-link')) return;
+    const title = (p.querySelector('b,strong,h3,h4')?.textContent || p.textContent.split('\n')[0] || '').trim();
+    if (title) {
+      const a = document.createElement('a');
+      a.href = '#';
+      a.className = 'jump-link';
+      a.dataset.jump = title;
+      a.textContent = 'View Scorecard →';
+      a.style.cssText = 'display:inline-block;margin-top:6px;color:#0284c7;font-weight:600;text-decoration:none;';
+      p.appendChild(document.createElement('br'));
+      p.appendChild(a);
+    }
+  });
+});
+window.addEventListener('DOMContentLoaded', () => popupObserver.observe(document.body, { childList: true, subtree: true }));
+</script>
         <div class="stat-sub" id="statAvgScore">Avg Score: —</div>
       </div>
       <div class="stat-card">
@@ -1029,7 +1093,7 @@
     renderCourses();
     renderRounds();
   </script>
-<div id="hcpBox" style="margin:10px 0;"><button type="button" onclick="showHcpBreakdown()" style="background:#0284c7;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Show Handicap Breakdown</button><div id="hcpDetails" style="margin-top:8px;font-size:13px;color:#334155;"></div></div>
+
 <script>
 window.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('golferName');if(el)el.value=localStorage.getItem('nj_golf_name_v3')||'';});
 function showHcpBreakdown(){
