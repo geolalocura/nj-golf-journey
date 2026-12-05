@@ -17,7 +17,7 @@
       --muted: #64748b;
       --border: #e2e8f0;
       --played: #16a34a;
-      --unplayed: #dc2626;
+      --unplayed: #94a3b8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -344,7 +344,7 @@
             <ellipse cx="32" cy="52" rx="22" ry="7" fill="#22c55e"/>
             <ellipse cx="32" cy="52" rx="6" ry="2.2" fill="#052e16"/>
             <rect x="30.5" y="11" width="3" height="41" rx="1.5" fill="#f8fafc"/>
-            <path d="M33.5 12 L52 20 L33.5 28 Z" fill="#ef4444"/>
+            <path d="M33.5 12 L52 20 L33.5 28 Z" fill="#94a3b8"/>
           </svg>
         </div>
         <div>
@@ -353,7 +353,8 @@
         </div>
       </div>
     </div>
-  </header>
+  <div style="margin-top:8px;"><input id="golferName" placeholder="Enter Golfer Name..." style="padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;font-size:14px;" oninput="localStorage.setItem('nj_golf_name_v3',this.value)"></div>
+</header>
 
   <div class="container">
     <div class="stats-grid">
@@ -705,7 +706,7 @@
     const markerLayer = L.layerGroup().addTo(map);
 
     function makeIcon(isPlayed) {
-      const color = isPlayed ? "#16a34a" : "#dc2626";
+      const color = isPlayed ? "#16a34a" : "#94a3b8";
       return L.divIcon({
         className: "",
         html: `<div style="width:14px;height:14px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>`,
@@ -1028,5 +1029,18 @@
     renderCourses();
     renderRounds();
   </script>
+<div id="hcpBox" style="margin:10px 0;"><button type="button" onclick="showHcpBreakdown()" style="background:#0284c7;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Show Handicap Breakdown</button><div id="hcpDetails" style="margin-top:8px;font-size:13px;color:#334155;"></div></div>
+<script>
+window.addEventListener('DOMContentLoaded',()=>{const el=document.getElementById('golferName');if(el)el.value=localStorage.getItem('nj_golf_name_v3')||'';});
+function showHcpBreakdown(){
+  const r=JSON.parse(localStorage.getItem('nj_golf_rounds_v3')||'[]');
+  const box=document.getElementById('hcpDetails');
+  if(!r.length){box.textContent='Log at least 1 round to see differentials.';return;}
+  const diffs=r.map(x=>({c:x.course||'Round',d:+(x.diff??((x.score-(x.rating||72))*113/(x.slope||113))).toFixed(1)})).sort((a,b)=>a.d-b.d);
+  const used=diffs.slice(0,Math.min(8,Math.max(1,Math.floor(diffs.length*0.4))));
+  const avg=(used.reduce((s,x)=>s+x.d,0)/used.length).toFixed(1);
+  box.innerHTML='<b>Estimated Index: '+avg+'</b> (Counting lowest '+used.length+' of '+diffs.length+' rounds): '+used.map(x=>x.c+' ('+x.d+')').join(', ');
+}
+</script>
 </body>
 </html>
