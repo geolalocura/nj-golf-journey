@@ -1,6 +1,6 @@
 (function () {
   if (typeof COURSES === "undefined" || typeof map === "undefined") return;
-  var KP = "nj_golf_played_v3", KR = "nj_golf_rounds_v3", openReg = new Set(["North Jersey"]);
+  var KP = "nj_golf_played_v3", KR = "nj_golf_rounds_v3", openReg = new Set();
   var SVG_NS = ["http:/", "/www.", "w3", ".org/2000/svg"].join("");
   if (typeof playedIds === "undefined") window.playedIds = new Set();
   if (typeof rounds === "undefined") window.rounds = new Array();
@@ -82,6 +82,9 @@
     };
     card.appendChild(box);
   }
+  var REG_MAP = { North: "North Jersey", Central: "Central Jersey", South: "South Jersey", Shore: "Jersey Shore" };
+  function regLabel(r) { return REG_MAP[r] || r || "New Jersey"; }
+
   function refresh() {
     if (typeof renderCourses === "function") renderCourses();
     markerLayer.clearLayers();
@@ -90,7 +93,8 @@
     COURSES.forEach(function (c) {
       var pl = playedIds.has(c.id);
       if ((rg !== "ALL" && c.region !== rg) || (ct !== "ALL" && c.county !== ct) || (st === "PLAYED" && !pl) || (st === "UNPLAYED" && pl) || (q && (c.name + " " + c.city + " " + c.county).toLowerCase().indexOf(q) === -1) || !c.lat || !c.lng) return;
-      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 }).bindPopup("<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em>").addTo(markerLayer);
+      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 })
+        .bindPopup("<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em>").addTo(markerLayer);
     });
 
     var listEl = document.getElementById("courseList"); if (!listEl) return;
@@ -103,12 +107,19 @@
       var btn = oldBtn.cloneNode(true); btn.textContent = pl ? "Played ✓" : "Mark Played";
       btn.style.backgroundColor = pl ? "#16a34a" : ""; btn.style.color = pl ? "#fff" : ""; btn.style.borderColor = pl ? "#16a34a" : "";
       btn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (playedIds.has(c.id)) playedIds.delete(c.id); else playedIds.add(c.id); save(); refresh(); };
-      oldBtn.parentNode.replaceChild(btn, oldBtn); addLogger(card, c); items.push({ card: card, c: c, pl: pl });
+      oldBtn.parentNode.replaceChild(btn, oldBtn); addLogger(card, c); items.push({ card: card, c: c, pl: pl, reg: regLabel(c.region) });
     });
 
+    var order = new Array("North Jersey", "Central Jersey", "South Jersey", "Jersey Shore");
+    var regs = Array.from(new Set(items.map(function (x) { return x.reg; }))).sort(function (a, b) {
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    if (!openReg.size && regs.length) openReg.add(regs[0]);
+
     listEl.innerHTML = "";
-    new Array("North Jersey", "Central Jersey", "South Jersey", "Jersey Shore").forEach(function (reg) {
-      var grp = items.filter(function (x) { return x.c.region === reg; }); if (!grp.length) return;
+    regs.forEach(function (reg) {
+      var grp = items.filter(function (x) { return x.reg === reg; }); if (!grp.length) return;
       grp.sort(function (a, b) { return (b.pl ? 1 : 0) - (a.pl ? 1 : 0) || a.c.name.localeCompare(b.c.name); });
       var isOpen = openReg.has(reg) || q.length > 0, pCnt = grp.filter(function (x) { return x.pl; }).length;
       var hdr = el("div", "grid-column:1/-1;padding:0.75rem 1rem;background:#fff;border:1px solid #cbd5e1;border-radius:10px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;");
