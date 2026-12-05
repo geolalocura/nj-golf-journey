@@ -183,6 +183,23 @@
     }
     .panel { display: none; }
     .panel.active { display: block; }
+    .dashboard-welcome {
+      display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap;
+      background:linear-gradient(120deg,#ecfdf5,#ffffff 70%); border:1px solid #bbf7d0;
+      border-radius:12px; padding:1.1rem 1.25rem; margin-bottom:1rem;
+    }
+    .dashboard-welcome h2 { color:var(--primary); font-size:1.2rem; margin-bottom:.2rem; }
+    .dashboard-welcome p { color:var(--muted); font-size:.86rem; }
+    .quick-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .history-accordion { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+    .history-accordion > summary { cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.1rem; font-weight:700; color:var(--primary); }
+    .history-accordion > summary::-webkit-details-marker { display:none; }
+    .history-accordion > summary::after { content:'＋'; color:var(--muted); font-size:1.15rem; }
+    .history-accordion[open] > summary::after { content:'−'; }
+    .history-content { padding:0 1rem 1rem; }
+    .history-empty { color:var(--muted); font-size:.86rem; padding:.8rem 0; }
+    .dashboard-section-title { color:var(--primary); font-size:1rem; margin:1.1rem 0 .65rem; }
+    @media (max-width:640px) { .tab-btn { flex:1 1 auto; } .dashboard-welcome { align-items:flex-start; } }
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -367,6 +384,25 @@
 </header>
 
   <div class="container">
+    <div class="tabs" aria-label="Main navigation">
+      <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+      <button class="tab-btn" data-tab="explore">Courses</button>
+      <button class="tab-btn" data-tab="rounds">Rounds</button>
+      <button class="tab-btn" data-tab="performance">Performance</button>
+      <button class="tab-btn" data-tab="backup">Backup & Export</button>
+    </div>
+
+    <div class="panel active" id="panel-dashboard">
+      <div class="dashboard-welcome">
+        <div>
+          <h2>Your New Jersey Golf Journey</h2>
+          <p>Track the courses you play, follow your progress, and see how your game develops.</p>
+        </div>
+        <div class="quick-actions">
+          <button class="btn btn-primary" type="button" data-open-tab="rounds">＋ Log a Round</button>
+          <button class="btn" type="button" data-open-tab="explore">Explore Courses</button>
+        </div>
+      </div>
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-label">Courses Played</div>
@@ -390,6 +426,7 @@
       </div>
     </div>
 
+    <h3 class="dashboard-section-title">Your statewide progress</h3>
     <div class="progress-card">
       <div class="progress-top">
         <span id="progressLabel">Overall NJ Progress: 0 of 142 Courses (0%)</span>
@@ -401,14 +438,9 @@
       <div class="county-grid" id="countyGrid"></div>
     </div>
 
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="explore">Map & Courses</button>
-      <button class="tab-btn" data-tab="rounds">Round Logger & Handicap</button>
-      <button class="tab-btn" data-tab="performance">Course Performance</button>
-      <button class="tab-btn" data-tab="backup">Backup & Export</button>
     </div>
 
-    <div class="panel active" id="panel-explore">
+    <div class="panel" id="panel-explore">
       <div class="controls">
         <input type="text" id="searchInput" placeholder="Search course name, town, or county..." />
         <select id="regionFilter">
@@ -495,22 +527,18 @@
         </form>
       </div>
 
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Course</th>
-              <th>Score</th>
-              <th>Tees / Yards</th>
-              <th>Diff.</th>
-              <th>Notes</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="roundsBody"></tbody>
-        </table>
-      </div>
+      <details class="history-accordion" id="roundHistoryAccordion">
+        <summary><span>Round History <span id="roundHistoryCount" style="font-weight:500;color:var(--muted);">(0 rounds)</span></span><span style="font-size:.78rem;color:var(--muted);font-weight:500;">View all logged rounds</span></summary>
+        <div class="history-content">
+          <div id="roundHistoryEmpty" class="history-empty">No rounds logged yet. Your rounds will appear here.</div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Date</th><th>Course</th><th>Score</th><th>Tees / Yards</th><th>Diff.</th><th>Notes</th><th></th></tr></thead>
+              <tbody id="roundsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
     </div>
 
     <div class="panel" id="panel-performance">
@@ -915,7 +943,11 @@
     function renderRounds() {
       const tbody = document.getElementById("roundsBody");
       tbody.innerHTML = "";
-      const sorted = [...rounds].sort((a, b) => b.date.localeCompare(a.date));
+      const sorted = [...rounds].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      const count = document.getElementById("roundHistoryCount");
+      const empty = document.getElementById("roundHistoryEmpty");
+      if (count) count.textContent = `(${sorted.length} ${sorted.length === 1 ? "round" : "rounds"})`;
+      if (empty) empty.style.display = sorted.length ? "none" : "block";
       sorted.forEach(r => {
         const c = COURSES.find(x => x.id === Number(r.courseId));
         const tr = document.createElement("tr");
@@ -1006,16 +1038,22 @@
       });
     });
 
+    function openTrackerTab(tabName) {
+      const target = document.querySelector('.tab-btn[data-tab="' + tabName + '"]');
+      if (!target) return;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      target.classList.add("active");
+      const panel = document.getElementById("panel-" + tabName);
+      if (panel) panel.classList.add("active");
+      if (tabName === "explore" && map) setTimeout(() => map.invalidateSize(), 100);
+      if (tabName === "performance" && typeof window.renderNJPerformance === "function") window.renderNJPerformance();
+    }
     document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
-        if (btn.dataset.tab === "explore") {
-          setTimeout(() => map.invalidateSize(), 100);
-        }
-      });
+      btn.addEventListener("click", () => openTrackerTab(btn.dataset.tab));
+    });
+    document.querySelectorAll("[data-open-tab]").forEach(btn => {
+      btn.addEventListener("click", () => openTrackerTab(btn.getAttribute("data-open-tab")));
     });
 
     document.getElementById("exportJsonBtn").addEventListener("click", () => {
@@ -1197,6 +1235,11 @@ window.addEventListener('DOMContentLoaded', function () {
       ".nj-log-drawer{width:100%;}" +
       ".nj-log-drawer input,.nj-log-drawer select{max-width:100%;}" +
       ".nj-log-history{width:100%;}" +
+      ".nj-round-entry{padding:.3rem 0;border-bottom:1px solid #f1f5f9;}" +
+      ".nj-round-entry:last-child{border-bottom:0;}" +
+      ".nj-round-entry summary{cursor:pointer;list-style:disclosure-closed;font-weight:600;line-height:1.4;outline-offset:3px;}" +
+      ".nj-round-entry[open] summary{list-style:disclosure-open;margin-bottom:.2rem;}" +
+      ".nj-round-detail{color:#64748b;font-size:.7rem;line-height:1.45;padding-left:.15rem;}" +
       ".nj-collapse-icon{font-weight:800;margin-left:.25rem;}";
     document.head.appendChild(style);
   }
@@ -1398,36 +1441,8 @@ window.addEventListener('DOMContentLoaded', function () {
 
     card.appendChild(drawer);
 
-    var courseRounds = rounds.filter(function (round) {
-      return Number(round.courseId) === Number(course.id) ||
-        String(round.courseName || round.course || "").toLowerCase() === course.name.toLowerCase();
-    }).sort(function (a, b) {
-      return String(b.date || "").localeCompare(String(a.date || ""));
-    });
-
-    if (courseRounds.length) {
-      var history = el("div", "margin-top:.5rem;font-size:.76rem;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:.4rem .6rem;");
-      history.className = "nj-log-history";
-      courseRounds.forEach(function (round) {
-        var row = el("div", "padding:.3rem 0;border-bottom:1px solid #f1f5f9;");
-        var meta = [
-          round.holes || "18 Holes",
-          round.tees || "White Tees",
-          round.yards ? round.yards + " yds" : "",
-          round.weather || round.condition || ""
-        ].filter(Boolean).join(" • ");
-        var diff = round.diff !== null && round.diff !== undefined && !isNaN(Number(round.diff))
-          ? Number(round.diff).toFixed(1) : "—";
-        var versusPar = Number(round.par) > 0 ? " • " + (Number(round.score) - Number(round.par) > 0 ? "+" : "") + (Number(round.score) - Number(round.par)) + " vs par" : "";
-        row.appendChild(el("div", "font-weight:600;", round.score + " (" + meta + ") — Diff: " + diff + versusPar));
-        row.appendChild(el("div", "color:#64748b;font-size:.7rem;",
-          (round.date || "") +
-          (round.rating ? " • Rating " + round.rating + " / Slope " + (round.slope || "—") : "") +
-          (round.notes ? " • " + round.notes : "")));
-        history.appendChild(row);
-      });
-      card.appendChild(history);
-    }
+    // Round history is centralized in the single collapsible Round History
+    // section on the Rounds tab, avoiding a growing list on every course card.
   }
 
   function updateCountyToggle() {
