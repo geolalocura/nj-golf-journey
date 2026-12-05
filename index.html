@@ -508,31 +508,31 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const RAW_COURSES = [
-      "1|Galloping Hill Golf Course|Kenilworth|Union|Central|27|40.6844|-74.2874|1",
-      "2|Ash Brook Golf Course|Scotch Plains|Union|Central|18|40.6258|-74.3649|1",
-      "3|Neshanic Valley Golf Course|Neshanic Station|Somerset|Central|27|40.5112|-74.7168|1",
-      "4|Spooky Brook Golf Course|Somerset|Somerset|Central|18|40.5065|-74.5651|1",
-      "5|Quail Brook Golf Course|Somerset|Somerset|Central|18|40.5256|-74.5441|1",
-      "6|Warrenbrook Golf Course|Warren|Somerset|Central|18|40.6189|-74.5021|1",
-      "7|Green Knoll Golf Course|Bridgewater|Somerset|Central|18|40.6012|-74.6143|1",
-      "8|Tamarack Golf Course|East Brunswick|Middlesex|Central|36|40.4437|-74.4326|1",
-      "9|Raritan Landing Golf Course|Piscataway|Middlesex|Central|18|40.5364|-74.4962|1",
-      "10|The Meadows at Middlesex|Plainsboro|Middlesex|Central|18|40.3248|-74.5779|1",
-      "11|Rutgers University Golf Course|Piscataway|Middlesex|Central|18|40.5249|-74.4697|1",
-      "12|Francis A. Byrne Golf Course|West Orange|Essex|North|18|40.7854|-74.2738|1",
-      "13|Hendricks Field Golf Course|Belleville|Essex|North|18|40.7931|-74.1674|1",
-      "14|Weequahic Park Golf Course|Newark|Essex|North|18|40.7042|-74.2054|1",
-      "15|Pinch Brook Golf Course|Florham Park|Morris|North|18|40.7834|-74.3849|1",
-      "16|Flanders Valley Golf Course|Flanders|Morris|North|36|40.8407|-74.6953|1",
-      "17|Sunset Valley Golf Course|Pompton Plains|Morris|North|18|40.9673|-74.3168|1",
-      "18|Berkshire Valley Golf Course|Oak Ridge|Morris|North|18|41.0087|-74.5421|1",
-      "19|Knoll West Country Club|Parsippany|Morris|North|18|40.8924|-74.4032|1",
-      "20|Knoll East Golf Course|Parsippany|Morris|North|18|40.8891|-74.3985|1",
-      "21|Overpeck Golf Course|Teaneck|Bergen|North|18|40.8732|-74.0041|1",
-      "22|Orchard Hills Golf Course|Paramus|Bergen|North|9|40.9531|-74.0692|1",
-      "23|Darlington Golf Course|Mahwah|Bergen|North|18|41.0764|-74.1683|1",
-      "24|Valley Brook Golf Course|River Vale|Bergen|North|18|41.0067|-74.0154|1",
-      "25|Soldier Hill Golf Course|Emerson|Bergen|North|18|40.9752|-74.0358|1",
+      "1|Galloping Hill Golf Course|Kenilworth|Union|Central|27|40.6844|-74.2874|0",
+      "2|Ash Brook Golf Course|Scotch Plains|Union|Central|18|40.6258|-74.3649|0",
+      "3|Neshanic Valley Golf Course|Neshanic Station|Somerset|Central|27|40.5112|-74.7168|0",
+      "4|Spooky Brook Golf Course|Somerset|Somerset|Central|18|40.5065|-74.5651|0",
+      "5|Quail Brook Golf Course|Somerset|Somerset|Central|18|40.5256|-74.5441|0",
+      "6|Warrenbrook Golf Course|Warren|Somerset|Central|18|40.6189|-74.5021|0",
+      "7|Green Knoll Golf Course|Bridgewater|Somerset|Central|18|40.6012|-74.6143|0",
+      "8|Tamarack Golf Course|East Brunswick|Middlesex|Central|36|40.4437|-74.4326|0",
+      "9|Raritan Landing Golf Course|Piscataway|Middlesex|Central|18|40.5364|-74.4962|0",
+      "10|The Meadows at Middlesex|Plainsboro|Middlesex|Central|18|40.3248|-74.5779|0",
+      "11|Rutgers University Golf Course|Piscataway|Middlesex|Central|18|40.5249|-74.4697|0",
+      "12|Francis A. Byrne Golf Course|West Orange|Essex|North|18|40.7854|-74.2738|0",
+      "13|Hendricks Field Golf Course|Belleville|Essex|North|18|40.7931|-74.1674|0",
+      "14|Weequahic Park Golf Course|Newark|Essex|North|18|40.7042|-74.2054|0",
+      "15|Pinch Brook Golf Course|Florham Park|Morris|North|18|40.7834|-74.3849|0",
+      "16|Flanders Valley Golf Course|Flanders|Morris|North|36|40.8407|-74.6953|0",
+      "17|Sunset Valley Golf Course|Pompton Plains|Morris|North|18|40.9673|-74.3168|0",
+      "18|Berkshire Valley Golf Course|Oak Ridge|Morris|North|18|41.0087|-74.5421|0",
+      "19|Knoll West Country Club|Parsippany|Morris|North|18|40.8924|-74.4032|0",
+      "20|Knoll East Golf Course|Parsippany|Morris|North|18|40.8891|-74.3985|0",
+      "21|Overpeck Golf Course|Teaneck|Bergen|North|18|40.8732|-74.0041|0",
+      "22|Orchard Hills Golf Course|Paramus|Bergen|North|9|40.9531|-74.0692|0",
+      "23|Darlington Golf Course|Mahwah|Bergen|North|18|41.0764|-74.1683|0",
+      "24|Valley Brook Golf Course|River Vale|Bergen|North|18|41.0067|-74.0154|0",
+      "25|Soldier Hill Golf Course|Emerson|Bergen|North|18|40.9752|-74.0358|0",
       "26|Rockleigh Golf Course|Rockleigh|Bergen|North|27|41.0023|-73.9456|0",
       "27|Paramus Golf Course|Paramus|Bergen|North|18|40.9462|-74.0849|0",
       "28|Skyway Golf Course|Jersey City|Hudson|North|9|40.7186|-74.0932|0",
@@ -667,8 +667,8 @@
       };
     });
 
-    const STORAGE_PLAYED = "nj_golf_played_v2";
-    const STORAGE_ROUNDS = "nj_golf_rounds_v2";
+    const STORAGE_PLAYED = "nj_golf_played_v3";
+    const STORAGE_ROUNDS = "nj_golf_rounds_v3";
 
     let playedIds = new Set();
     let rounds = [];
