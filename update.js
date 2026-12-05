@@ -1,6 +1,6 @@
 (function () {
   if (typeof COURSES === "undefined" || typeof map === "undefined") return;
-  var KP = "nj_golf_played_v3", KR = "nj_golf_rounds_v3";
+  var KP = "nj_golf_played_v3", KR = "nj_golf_rounds_v3", openReg = new Set(["North Jersey"]);
   var SVG_NS = ["http:/", "/www.", "w3", ".org/2000/svg"].join("");
   if (typeof playedIds === "undefined") window.playedIds = new Set();
   if (typeof rounds === "undefined") window.rounds = new Array();
@@ -12,14 +12,6 @@
 
   function save() { localStorage.setItem(KP, JSON.stringify(Array.from(playedIds))); localStorage.setItem(KR, JSON.stringify(rounds)); }
   function el(t, s, tx) { var n = document.createElement(t); if (s) n.style.cssText = s; if (tx != null) n.textContent = tx; return n; }
-
-  window.jumpToCard = function (id) {
-    var card = document.querySelector('.course-card[data-cid="' + id + '"]');
-    if (!card) return;
-    card.scrollIntoView({ behavior: "smooth", block: "center" });
-    card.style.outline = "3px solid #16a34a";
-    setTimeout(function () { card.style.outline = ""; }, 1800);
-  };
 
   function drawChart() {
     var host = document.getElementById("njHcpChartWrap");
@@ -99,27 +91,42 @@
     COURSES.forEach(function (c) {
       var pl = playedIds.has(c.id);
       if ((rg !== "ALL" && c.region !== rg) || (ct !== "ALL" && c.county !== ct) || (st === "PLAYED" && !pl) || (st === "UNPLAYED" && pl) || (q && (c.name + " " + c.city + " " + c.county).toLowerCase().indexOf(q) === -1) || !c.lat || !c.lng) return;
-      var pop = el("div"); pop.innerHTML = "<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em><br>";
-      var a = el("a", "display:inline-block;margin-top:5px;color:#15803d;font-weight:700;text-decoration:none;", "View Scorecard ->"); a.href = "#";
-      a.onclick = function (e) { e.preventDefault(); window.jumpToCard(c.id); }; pop.appendChild(a);
-      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 }).bindPopup(pop).addTo(markerLayer);
+      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: pl ? "#16a34a" : "#94a3b8", color: "#fff", weight: 2, fillOpacity: 0.95 })
+        .bindPopup("<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (pl ? "Played ✓" : "Not played yet") + "</em>").addTo(markerLayer);
     });
 
     var listEl = document.getElementById("courseList"); if (!listEl) return;
-    listEl.style.display = "";
     var items = new Array();
     Array.from(listEl.querySelectorAll(".course-card")).forEach(function (card) {
       var tEl = card.querySelector(".course-title"), oldBtn = card.querySelector("button[data-toggle]") || card.querySelector("button"); if (!oldBtn) return;
       var id = Number(oldBtn.getAttribute("data-toggle")), c = COURSES.find(function (x) { return x.id === id || (tEl && x.name === tEl.textContent.trim()); }); if (!c) return;
-      var pl = playedIds.has(c.id); card.dataset.cid = c.id; card.classList.toggle("played", pl);
+      var pl = playedIds.has(c.id); card.classList.toggle("played", pl);
       card.style.borderLeft = pl ? "4px solid #16a34a" : ""; card.style.backgroundColor = pl ? "#f0fdf4" : "";
       var btn = oldBtn.cloneNode(true); btn.textContent = pl ? "Played ✓" : "Mark Played";
       btn.style.backgroundColor = pl ? "#16a34a" : ""; btn.style.color = pl ? "#fff" : ""; btn.style.borderColor = pl ? "#16a34a" : "";
       btn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (playedIds.has(c.id)) playedIds.delete(c.id); else playedIds.add(c.id); save(); refresh(); };
       oldBtn.parentNode.replaceChild(btn, oldBtn); addLogger(card, c); items.push({ card: card, c: c, pl: pl });
     });
-    items.sort(function (a, b) { return (b.pl ? 1 : 0) - (a.pl ? 1 : 0) || a.c.name.localeCompare(b.c.name); });
-    items.forEach(function (x) { listEl.appendChild(x.card); });
+
+    listEl.innerHTML = "";
+    new Array("North Jersey", "Central Jersey", "South Jersey", "Jersey Shore").forEach(function (reg) {
+      var grp = items.filter(function (x) { return x.c.region === reg; }); if (!grp.length) return;
+      grp.sort(function (a, b) { return (b.pl ? 1 : 0) - (a.pl ? 1 : 0) || a.c.name.localeCompare(b.c.name); });
+      var isOpen = openReg.has(reg) || q.length > 0, pCnt = grp.filter(function (x) { return x.pl; }).length;
+      var hdr = el("div", "grid-column:1/-1;padding:0.75rem 1rem;background:#fff;border:1px solid #cbd5e1;border-radius:10px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;");
+      var rgt = el("div", "display:flex;align-items:center;gap:0.5rem;");
+      var bdg = el("span", "font-size:0.78rem;font-weight:600;background:#dcfce7;color:#15803d;padding:0.15rem 0.6rem;border-radius:999px;", pCnt + " played / " + grp.length);
+      var hnt = el("span", "font-size:0.75rem;font-weight:600;color:#475569;background:#e2e8f0;padding:0.15rem 0.55rem;border-radius:6px;", isOpen ? "Hide ▲" : "Show ▼");
+      rgt.append(bdg, hnt); hdr.append(el("span", "", reg), rgt);
+      hdr.onclick = function () {
+        var open = openReg.has(reg);
+        if (open) openReg.delete(reg); else openReg.add(reg);
+        hnt.textContent = !open ? "Hide ▲" : "Show ▼";
+        grp.forEach(function (x) { x.card.style.display = !open ? "" : "none"; });
+      };
+      listEl.appendChild(hdr);
+      grp.forEach(function (x) { x.card.style.display = isOpen ? "" : "none"; listEl.appendChild(x.card); });
+    });
 
     var tot = COURSES.length, cnt = playedIds.size, pct = Math.round((cnt / tot) * 100);
     if (document.getElementById("statPlayed")) document.getElementById("statPlayed").textContent = cnt + " / " + tot;
