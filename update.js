@@ -4,12 +4,21 @@
   function drawAllPins() {
     markerLayer.clearLayers();
     var sf = document.getElementById("statusFilter");
+    var rf = document.getElementById("regionFilter");
+    var cf = document.getElementById("countyFilter");
+    var si = document.getElementById("searchInput");
     var status = sf ? sf.value : "ALL";
+    var region = rf ? rf.value : "ALL";
+    var county = cf ? cf.value : "ALL";
+    var q = si ? si.value.trim().toLowerCase() : "";
 
     COURSES.forEach(function (c) {
       var isPlayed = playedIds.has(c.id);
-      if ((status === "PLAYED" || status === "Played Only") && !isPlayed) return;
-      if ((status === "UNPLAYED" || status === "Not Played Yet") && isPlayed) return;
+      if (region !== "ALL" && c.region !== region) return;
+      if (county !== "ALL" && c.county !== county) return;
+      if (status === "PLAYED" && !isPlayed) return;
+      if (status === "UNPLAYED" && isPlayed) return;
+      if (q && (c.name + " " + c.city + " " + c.county).toLowerCase().indexOf(q) === -1) return;
       if (!c.lat || !c.lng) return;
 
       L.circleMarker(L.latLng(c.lat, c.lng), {
@@ -24,9 +33,16 @@
 
   setTimeout(function () {
     map.invalidateSize();
+    if (typeof renderCourses === "function") renderCourses();
     drawAllPins();
   }, 250);
 
-  var sf = document.getElementById("statusFilter");
-  if (sf) sf.addEventListener("change", drawAllPins);
+  new Array("statusFilter", "regionFilter", "countyFilter").forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener("change", function () { setTimeout(drawAllPins, 30); });
+  });
+  var si = document.getElementById("searchInput");
+  if (si) si.addEventListener("input", function () { setTimeout(drawAllPins, 30); });
+  var cl = document.getElementById("courseList");
+  if (cl) cl.addEventListener("click", function () { setTimeout(drawAllPins, 50); });
 })();
