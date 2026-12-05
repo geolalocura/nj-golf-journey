@@ -33,8 +33,8 @@ const RAW_1 = `1|Darlington Golf Course|Bergen|Northern NJ|277 Campgaw Rd, Mahwa
 33|High Point Golf Club|Sussex|Northern NJ|342 Shore Dr, Montague, NJ 07827|Daily-Fee|0|41.3185|-74.7642
 34|Lake Lackawanna Golf Course|Sussex|Northern NJ|144 Lake Lackawanna Dr, Stanhope, NJ 07874|Daily-Fee|0|40.9312|-74.7025
 35|Minerals Golf Club|Sussex|Northern NJ|2 Chamonix Dr, Vernon Township, NJ 07462|Daily-Fee|1|41.1924|-74.5285
-36|SkyView Golf Club|Sussex|Northern NJ|226 Lafayette Rd, Sparta, NJ 07871|Daily-Fee|0|41.0642|-74.6485`;
-const RAW_2 = `37|Wild Turkey Golf Club|Sussex|Northern NJ|1 Wild Turkey Way, Hamburg, NJ 07419|Daily-Fee|1|41.1721|-74.5462
+36|SkyView Golf Club|Sussex|Northern NJ|226 Lafayette Rd, Sparta, NJ 07871|Daily-Fee|0|41.0642|-74.6485
+37|Wild Turkey Golf Club|Sussex|Northern NJ|1 Wild Turkey Way, Hamburg, NJ 07419|Daily-Fee|1|41.1721|-74.5462
 38|Ash Brook Golf Course & Par 3|Union|Northern NJ|1210 Raritan Rd, Scotch Plains, NJ 07076|County|0|40.6254|-74.3542
 39|Galloping Hill Golf Course & Learning Center|Union|Northern NJ|3 Golf Dr, Kenilworth, NJ 07033|County|1|40.6812|-74.2795
 40|Hyatt Hills Golf Complex|Union|Northern NJ|1300 Raritan Rd, Clark, NJ 07066|Municipal|1|40.6215|-74.3318
@@ -70,7 +70,7 @@ const RAW_2 = `37|Wild Turkey Golf Club|Sussex|Northern NJ|1 Wild Turkey Way, Ha
 70|Hominy Hill Golf Course|Monmouth|Central NJ|92 Mercer Rd, Colts Neck, NJ 07722|County|0|40.2585|-74.1742
 71|Howell Park Golf Course|Monmouth|Central NJ|405 Squankum Yellowbrook Rd, Farmingdale, NJ 07727|County|0|40.1742|-74.1842
 72|Knob Hill Golf Club|Monmouth|Central NJ|1 Shinnecock Dr, Manalapan Township, NJ 07726|Daily-Fee|1|40.2642|-74.3542`;
-const RAW_3 = `73|Old Orchard Country Club|Monmouth|Central NJ|54 Monmouth Rd, Eatontown, NJ 07724|Daily-Fee|0|40.2842|-74.0442
+const RAW_2 = `73|Old Orchard Country Club|Monmouth|Central NJ|54 Monmouth Rd, Eatontown, NJ 07724|Daily-Fee|0|40.2842|-74.0442
 74|Pebble Creek Golf Club|Monmouth|Central NJ|224 County Rd 537, Colts Neck, NJ 07722|Daily-Fee|0|40.2942|-74.1442
 75|Pine Brook Golf Course|Monmouth|Central NJ|1 Covered Bridge Blvd, Manalapan Township, NJ 07726|County|0|40.3142|-74.3242
 76|Quail Ridge Golf World|Monmouth|Central NJ|4130 Hurley Pond Rd, Wall Township, NJ 07719|Daily-Fee|0|40.1685|-74.1142
@@ -105,9 +105,8 @@ const RAW_3 = `73|Old Orchard Country Club|Monmouth|Central NJ|54 Monmouth Rd, E
 105|Deerwood Country Club|Burlington|Southern & Shore NJ|845 Woodlane Rd, Westampton, NJ 08060|Daily-Fee|0|40.0142|-74.8242
 106|Golden Pheasant Golf Club|Burlington|Southern & Shore NJ|141 Country Club Dr, Lumberton, NJ 08048|Daily-Fee|0|39.9442|-74.8042
 107|Hanover Golf Club|Burlington|Southern & Shore NJ|133 Larrison Rd, Wrightstown, NJ 08562|Daily-Fee|0|40.0442|-74.5942
-108|Indian Spring Country Club|Burlington|Southern & Shore NJ|115 S Elmwood Rd, Marlton, NJ 08053|Municipal|0|39.8842|-74.9142`;
-
-const RAW_4 = `109|Ramblewood Country Club (Blue/Red/White)|Burlington|Southern & Shore NJ|200 Country Club Pkwy, Mt Laurel Township, NJ 08054|Daily-Fee|0|39.9242|-74.9542
+108|Indian Spring Country Club|Burlington|Southern & Shore NJ|115 S Elmwood Rd, Marlton, NJ 08053|Municipal|0|39.8842|-74.9142
+109|Ramblewood Country Club (Blue/Red/White)|Burlington|Southern & Shore NJ|200 Country Club Pkwy, Mt Laurel Township, NJ 08054|Daily-Fee|0|39.9242|-74.9542
 110|Rancocas Golf Club|Burlington|Southern & Shore NJ|12 Club Ridge Ln, Willingboro, NJ 08046|Daily-Fee|0|40.0185|-74.8842
 111|Springfield Golf Center|Burlington|Southern & Shore NJ|855 Jacksonville-Mount Holly Rd, Mt Holly, NJ 08060|Daily-Fee|0|40.0242|-74.7642
 112|The Links Golf Club|Burlington|Southern & Shore NJ|100 Majic Way, Marlton, NJ 08053|Daily-Fee|0|39.8742|-74.9242
@@ -142,11 +141,11 @@ const RAW_4 = `109|Ramblewood Country Club (Blue/Red/White)|Burlington|Southern 
 141|Running Deer Golf Club|Salem|Southern & Shore NJ|1111 Parvin Mill Rd, Pittsgrove, NJ 08318|Daily-Fee|0|39.5342|-75.1442
 142|Town and Country Golf Links|Salem|Southern & Shore NJ|197 East Ave, Woodstown, NJ 08098|Daily-Fee|0|39.6542|-75.3142`;
 
-const DEFAULT_COURSES = (RAW_1 + "\n" + RAW_2 + "\n" + RAW_3 + "\n" + RAW_4).trim().split("\n").map(line => {
+const DEFAULT_COURSES = (RAW_1 + "\n" + RAW_2).trim().split("\n").map(line => {
   const p = line.split("|");
   return {
     id: Number(p.at(0)), name: p.at(1), county: p.at(2), region: p.at(3),
     address: p.at(4), type: p.at(5), played: p.at(6) === "1",
-    lat: Number(p.at(7)), lng: Number(p.at(8)), rounds: new Array()
+    lat: Number(p.at(7)), lng: Number(p.at(8)), rounds: Array.of()
   };
 });
