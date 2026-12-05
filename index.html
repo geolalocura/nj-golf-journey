@@ -370,71 +370,9 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">Rounds Logged</div>
-        <div id="hcpBox" style="margin:10px 0;"><button type="button" onclick="showHcpBreakdown()" style="background:#0284c7;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Show Handicap Breakdown</button><div id="hcpDetails" style="margin-top:8px;font-size:13px;color:#334155;"></div></div>
+        
 
-<div id="regionBar" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">
-  <button type="button" onclick="filterNJRegion('All',this)" class="reg-btn active" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#0f172a;color:#fff;cursor:pointer;">All Regions</button>
-  <button type="button" onclick="filterNJRegion('North',this)" class="reg-btn" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">North Jersey</button>
-  <button type="button" onclick="filterNJRegion('Central',this)" class="reg-btn" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Central Jersey</button>
-  <button type="button" onclick="filterNJRegion('South',this)" class="reg-btn" style="padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">South Jersey</button>
-</div>
-<style>
-  @keyframes cardFlash { 0%,100% { box-shadow: none; } 50% { box-shadow: 0 0 0 4px #38bdf8; } }
-  .card-highlight { animation: cardFlash 1.2s ease-in-out 2; }
-</style>
-<script>
-const NJ_NORTH = /bergen|essex|hudson|morris|passaic|sussex|union|warren/i;
-const NJ_CENTRAL = /hunterdon|mercer|middlesex|monmouth|ocean|somerset/i;
-function getNJRegion(txt) {
-  if (NJ_NORTH.test(txt)) return 'North';
-  if (NJ_CENTRAL.test(txt)) return 'Central';
-  return 'South';
-}
-function filterNJRegion(region, btn) {
-  document.querySelectorAll('.reg-btn').forEach(b => { b.style.background='#fff'; b.style.color='#0f172a'; });
-  if (btn) { btn.style.background='#0f172a'; btn.style.color='#fff'; }
-  document.querySelectorAll('[data-course], .course-card, .card').forEach(card => {
-    if (card.closest('#regionBar') || card.querySelector('#f')) return;
-    const reg = getNJRegion(card.textContent);
-    card.style.display = (region === 'All' || reg === region) ? '' : 'none';
-  });
-}
-function jumpToScorecard(courseName) {
-  filterNJRegion('All', document.querySelector('.reg-btn'));
-  const cards = Array.from(document.querySelectorAll('[data-course], .course-card, .card'));
-  const target = cards.find(c => c.textContent.toLowerCase().includes(courseName.toLowerCase()));
-  if (target) {
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.classList.remove('card-highlight');
-    void target.offsetWidth;
-    target.classList.add('card-highlight');
-  }
-}
-document.addEventListener('click', e => {
-  const popup = e.target.closest('.leaflet-popup-content');
-  if (popup && e.target.dataset.jump) {
-    e.preventDefault();
-    jumpToScorecard(e.target.dataset.jump);
-  }
-});
-const popupObserver = new MutationObserver(() => {
-  document.querySelectorAll('.leaflet-popup-content').forEach(p => {
-    if (p.querySelector('.jump-link')) return;
-    const title = (p.querySelector('b,strong,h3,h4')?.textContent || p.textContent.split('\n')[0] || '').trim();
-    if (title) {
-      const a = document.createElement('a');
-      a.href = '#';
-      a.className = 'jump-link';
-      a.dataset.jump = title;
-      a.textContent = 'View Scorecard →';
-      a.style.cssText = 'display:inline-block;margin-top:6px;color:#0284c7;font-weight:600;text-decoration:none;';
-      p.appendChild(document.createElement('br'));
-      p.appendChild(a);
-    }
-  });
-});
-window.addEventListener('DOMContentLoaded', () => popupObserver.observe(document.body, { childList: true, subtree: true }));
-</script>
+
         <div class="stat-sub" id="statAvgScore">Avg Score: —</div>
       </div>
       <div class="stat-card">
@@ -1105,6 +1043,130 @@ function showHcpBreakdown(){
   const avg=(used.reduce((s,x)=>s+x.d,0)/used.length).toFixed(1);
   box.innerHTML='<b>Estimated Index: '+avg+'</b> (Counting lowest '+used.length+' of '+diffs.length+' rounds): '+used.map(x=>x.c+' ('+x.d+')').join(', ');
 }
+</script>
+
+<style>
+  .inline-log-box { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; display: none; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .inline-log-box.open { display: flex; }
+  .inline-log-box input, .inline-log-box select { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+  .inline-log-btn { background: #0284c7; color: #fff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .inline-save-btn { background: #16a34a; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+</style>
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  // A. Rename "Round Logger & Handicap" tab button to "Handicap Breakdown"
+  document.querySelectorAll('button, [role="tab"], .tab').forEach(btn => {
+    if (/round logger/i.test(btn.textContent)) {
+      btn.textContent = 'Handicap Breakdown';
+    }
+  });
+
+  // B. Replace standalone "Log a Round" form with live Handicap Breakdown panel
+  const headings = Array.from(document.querySelectorAll('h1,h2,h3,h4'));
+  const logHeading = headings.find(h => /log a round/i.test(h.textContent));
+  if (logHeading) {
+    const formContainer = logHeading.closest('section, div');
+    if (formContainer) {
+      logHeading.textContent = 'USGA Handicap Index Breakdown';
+      const formEl = formContainer.querySelector('form') || formContainer;
+      const hcpDiv = document.createElement('div');
+      hcpDiv.id = 'liveHcpPanel';
+      hcpDiv.style.cssText = 'padding:12px;background:#f8fafc;border-radius:8px;margin-top:8px;font-size:14px;';
+      if (formEl !== formContainer) formEl.style.display = 'none';
+      logHeading.insertAdjacentElement('afterend', hcpDiv);
+      renderLiveHcp();
+    }
+  }
+
+  // C. Attach inline "+ Log Round" drawer to every course scorecard
+  function attachScorecardLoggers() {
+    const cards = document.querySelectorAll('.course-card, [data-course], #coursesList > div, .courses-grid > div');
+    cards.forEach(card => {
+      if (card.dataset.loggerAttached) return;
+      const titleEl = card.querySelector('h3, h4, .course-name, strong');
+      if (!titleEl) return;
+      const courseName = titleEl.textContent.trim();
+      if (!courseName || /courses played|completion|rounds logged|avg score|handicap/i.test(courseName)) return;
+
+      card.dataset.loggerAttached = '1';
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'inline-log-btn';
+      toggleBtn.textContent = '+ Log Round on Scorecard';
+
+      const drawer = document.createElement('div');
+      drawer.className = 'inline-log-box';
+      const today = new Date().toISOString().slice(0, 10);
+      drawer.innerHTML = `
+        <input type="date" class="il-date" value="${today}">
+        <input type="number" class="il-score" placeholder="Score (e.g. 88)" min="50" max="180" style="width:115px;">
+        <select class="il-tees">
+          <option value="White">White</option>
+          <option value="Blue">Blue</option>
+          <option value="Gold">Gold</option>
+          <option value="Red">Red</option>
+          <option value="Black / Tips">Black / Tips</option>
+          <option value="Combo">Combo</option>
+        </select>
+        <input type="text" class="il-notes" placeholder="Notes (opt.)" style="width:130px;">
+        <button type="button" class="inline-save-btn">Save</button>
+      `;
+
+      toggleBtn.onclick = () => drawer.classList.toggle('open');
+      drawer.querySelector('.inline-save-btn').onclick = () => {
+        const score = parseInt(drawer.querySelector('.il-score').value, 10);
+        const date = drawer.querySelector('.il-date').value || today;
+        const tees = drawer.querySelector('.il-tees').value;
+        const notes = drawer.querySelector('.il-notes').value.trim();
+        if (!score) { alert('Enter a valid score first.'); return; }
+
+        // Save into existing rounds storage key or fallback key
+        const roundKey = Object.keys(localStorage).find(k => /round/i.test(k)) || 'nj_golf_rounds_v3';
+        const rounds = JSON.parse(localStorage.getItem(roundKey) || '[]');
+        const diff = +((score - 72.0) * 113 / 113).toFixed(1);
+        rounds.unshift({ course: courseName, date, score, tees, diff, notes });
+        localStorage.setItem(roundKey, JSON.stringify(rounds));
+
+        // Also check the card's Played checkbox if present
+        const cb = card.querySelector('input[type="checkbox"]');
+        if (cb && !cb.checked) cb.click();
+
+        drawer.classList.remove('open');
+        toggleBtn.textContent = '✔ Logged (' + score + ') — Log Another';
+        renderLiveHcp();
+      };
+
+      card.appendChild(toggleBtn);
+      card.appendChild(drawer);
+    });
+  }
+
+  function renderLiveHcp() {
+    const panel = document.getElementById('liveHcpPanel');
+    if (!panel) return;
+    const roundKey = Object.keys(localStorage).find(k => /round/i.test(k)) || 'nj_golf_rounds_v3';
+    const rounds = JSON.parse(localStorage.getItem(roundKey) || '[]');
+    if (!rounds.length) {
+      panel.innerHTML = 'No rounds logged yet. Click <b>+ Log Round on Scorecard</b> on any course below to calculate your Handicap Index.';
+      return;
+    }
+    const diffs = rounds.map(r => ({
+      course: r.course || 'Course',
+      date: r.date || '',
+      score: r.score,
+      diff: +(r.diff ?? ((r.score - (r.rating || 72)) * 113 / (r.slope || 113))).toFixed(1)
+    })).sort((a, b) => a.diff - b.diff);
+    const count = Math.min(8, Math.max(1, Math.floor(diffs.length * 0.4)));
+    const used = diffs.slice(0, count);
+    const index = (used.reduce((s, x) => s + x.diff, 0) / used.length).toFixed(1);
+    panel.innerHTML = `<div style="font-size:16px;font-weight:700;margin-bottom:6px;">Estimated Handicap Index: ${index}</div>
+      <div style="margin-bottom:8px;color:#475569;">Counting lowest ${used.length} of ${diffs.length} differentials:</div>
+      <ul style="margin:0;padding-left:18px;">${diffs.map((d, i) => `<li>${i < count ? '<b>[Used]</b> ' : ''}${d.course} (${d.date}) — Score: ${d.score}, Diff: ${d.diff}</li>`).join('')}</ul>`;
+  }
+
+  attachScorecardLoggers();
+  new MutationObserver(attachScorecardLoggers).observe(document.body, { childList: true, subtree: true });
+});
 </script>
 </body>
 </html>
