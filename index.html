@@ -4,28 +4,30 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NJ Public Golf Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%2314532d%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2750%27%20rx%3D%2722%27%20ry%3D%277%27%20fill%3D%27%2322c55e%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2750%27%20rx%3D%276%27%20ry%3D%272.2%27%20fill%3D%27%23052e16%27/%3E%3Crect%20x%3D%2730.5%27%20y%3D%2713%27%20width%3D%273%27%20height%3D%2737%27%20rx%3D%271.5%27%20fill%3D%27%23f8fafc%27/%3E%3Cpath%20d%3D%27M33.5%2014%20L51%2021.5%20L33.5%2029%20Z%27%20fill%3D%27%23ef4444%27/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
       --bg: #f4f7f5;
       --card: #ffffff;
-      --primary: #1b5e20;
-      --primary-light: #2e7d32;
-      --accent: #f57c00;
+      --primary: #14532d;
+      --primary-light: #166534;
+      --accent: #22c55e;
       --text: #1e293b;
       --muted: #64748b;
       --border: #e2e8f0;
+      --played: #16a34a;
+      --unplayed: #dc2626;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
     }
     header {
-      background: linear-gradient(135deg, #1b5e20, #2e7d32);
+      background: linear-gradient(135deg, #052e16, #14532d, #166534);
       color: white;
       padding: 1.25rem 1.5rem;
       box-shadow: 0 2px 8px rgba(0,0,0,0.12);
@@ -39,97 +41,115 @@
       align-items: center;
       gap: 1rem;
     }
-    h1 { margin: 0; font-size: 1.5rem; }
-    .subtitle { margin: 0.2rem 0 0; font-size: 0.9rem; opacity: 0.9; }
-    .stats-bar {
+    .brand {
       display: flex;
-      gap: 1rem;
-      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
     }
-    .stat-pill {
-      background: rgba(255,255,255,0.16);
-      padding: 0.5rem 0.9rem;
-      border-radius: 8px;
-      text-align: center;
-      min-width: 90px;
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
-    .stat-num { font-size: 1.25rem; font-weight: 700; display: block; }
-    .stat-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.9; }
+    h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.85rem; color: #bbf7d0; }
     .container {
       max-width: 1200px;
       margin: 1.25rem auto;
-      padding: 0 1rem;
+      padding: 0 1rem 3rem;
     }
-    .progress-wrap {
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1rem;
+    }
+    .stat-card {
       background: var(--card);
-      border-radius: 10px;
-      padding: 0.9rem 1.1rem;
-      margin-bottom: 1.25rem;
       border: 1px solid var(--border);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
-    .progress-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin-bottom: 0.45rem;
+    .stat-label { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); margin-top: 0.15rem; }
+    .stat-sub { font-size: 0.78rem; color: var(--muted); }
+    .progress-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
     }
-    .progress-track {
-      height: 12px;
-      background: #e2e8f0;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #2e7d32, #43a047);
-      width: 0%;
-      transition: width 0.35s ease;
-    }
-    .county-toggle-row {
-      margin-top: 0.75rem;
+    .progress-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 0.5rem;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+      font-size: 0.9rem;
     }
+    .progress-bar-bg {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #16a34a, #22c55e);
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .county-toggle-btn {
+      background: #f0fdf4;
+      color: var(--primary);
+      border: 1px solid #bbf7d0;
+      padding: 0.35rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .county-toggle-btn:hover { background: #dcfce7; }
     .county-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 0.55rem;
-      margin-top: 0.85rem;
-      padding-top: 0.85rem;
+      display: none;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 0.65rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
       border-top: 1px solid var(--border);
     }
-    .county-grid.hidden {
-      display: none;
-    }
-    .county-card {
-      background: #f8fafc;
+    .county-grid.open { display: grid; }
+    .county-item {
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 0.45rem 0.6rem;
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+      background: #f8fafc;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
+      transition: all 0.15s;
     }
-    .county-card:hover {
-      border-color: var(--primary-light);
-      background: #f1f8f3;
+    .county-item:hover, .county-item.active {
+      border-color: var(--played);
+      background: #f0fdf4;
     }
-    .county-card.active {
-      border-color: var(--primary);
-      background: #e8f5e9;
-    }
-    .county-card-top {
+    .county-item-top {
       display: flex;
       justify-content: space-between;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       font-weight: 600;
-      margin-bottom: 0.25rem;
+      margin-bottom: 0.3rem;
     }
-    .county-mini-track {
+    .county-mini-bar {
       height: 6px;
       background: #e2e8f0;
       border-radius: 999px;
@@ -137,738 +157,876 @@
     }
     .county-mini-fill {
       height: 100%;
-      background: var(--primary-light);
-      transition: width 0.3s ease;
+      background: var(--played);
+      border-radius: 999px;
     }
-    .grid-main {
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 1.25rem;
-    }
-    @media (max-width: 900px) {
-      .grid-main { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--card);
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-      overflow: hidden;
+    .tabs {
       display: flex;
-      flex-direction: column;
-    }
-    .card-header {
-      padding: 0.85rem 1rem;
-      border-bottom: 1px solid var(--border);
-      font-weight: 700;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
       gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
     }
-    .map-hint {
-      font-size: 0.75rem;
-      font-weight: 400;
-      color: var(--muted);
+    .tab-btn {
+      padding: 0.55rem 1rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 0.9rem;
+    }
+    input, select {
+      padding: 0.55rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      background: white;
+      color: var(--text);
+    }
+    input[type="text"] { flex: 1; min-width: 200px; }
+    .map-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
     }
     #map {
       height: 360px;
       width: 100%;
       z-index: 1;
     }
-    @media (max-width: 600px) {
+    @media (max-width: 640px) {
       #map { height: 270px; }
     }
-    .filters {
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 0.5rem;
-      background: #f8fafc;
-    }
-    @media (max-width: 600px) {
-      .filters { grid-template-columns: 1fr; }
-    }
-    input, select, button {
-      font-family: inherit;
-      font-size: 0.88rem;
-      padding: 0.45rem 0.65rem;
+    .map-hint {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      z-index: 500;
+      background: rgba(15, 23, 42, 0.78);
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 0.25rem 0.55rem;
       border-radius: 6px;
-      border: 1px solid #cbd5e1;
+      pointer-events: none;
     }
-    button {
-      cursor: pointer;
-      background: var(--primary);
-      color: white;
-      border: none;
-      font-weight: 600;
-    }
-    button:hover { background: var(--primary-light); }
-    button.secondary {
-      background: #e2e8f0;
-      color: var(--text);
-    }
-    button.secondary:hover { background: #cbd5e1; }
     .course-list {
-      max-height: 460px;
-      overflow-y: auto;
-      padding: 0.5rem;
-    }
-    .course-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0.6rem 0.75rem;
-      border-bottom: 1px solid #f1f5f9;
-      gap: 0.65rem;
-    }
-    .course-item:last-child { border-bottom: none; }
-    .course-item.played { background: #f0fdf4; }
-    .course-left {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-      flex: 1;
-    }
-    .course-left input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      margin-top: 2px;
-      accent-color: var(--primary);
-      cursor: pointer;
-    }
-    .course-name { font-weight: 600; font-size: 0.93rem; }
-    .course-meta { font-size: 0.78rem; color: var(--muted); }
-    .badge {
-      font-size: 0.7rem;
-      padding: 0.15rem 0.45rem;
-      border-radius: 4px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .badge-played { background: #dcfce7; color: #166534; }
-    .badge-unplayed { background: #ffedd5; color: #9a3412; }
-    .section-bottom {
-      margin-top: 1.25rem;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1.25rem;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 0.85rem;
     }
-    @media (max-width: 900px) {
-      .section-bottom { grid-template-columns: 1fr; }
-    }
-    .form-grid {
-      padding: 1rem;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.65rem;
-    }
-    .form-grid .full { grid-column: 1 / -1; }
-    .round-list {
-      padding: 0 1rem 1rem;
-      max-height: 290px;
-      overflow-y: auto;
-    }
-    .round-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.55rem 0;
-      border-bottom: 1px solid #f1f5f9;
-      font-size: 0.85rem;
-      gap: 0.5rem;
-    }
-    .tools-body {
-      padding: 1rem;
+    .course-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      justify-content: space-between;
+      gap: 0.6rem;
+      transition: transform 0.12s, box-shadow 0.12s;
     }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .course-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+    .course-card.played {
+      border-left: 4px solid var(--played);
+      background: #fcfffd;
+    }
+    .course-title { font-weight: 700; font-size: 0.98rem; color: var(--text); }
+    .course-meta { font-size: 0.8rem; color: var(--muted); margin-top: 0.15rem; }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      margin-right: 0.35rem;
+      margin-top: 0.35rem;
+    }
+    .badge-region { background: #e0f2fe; color: #0369a1; }
+    .badge-holes { background: #f1f5f9; color: #475569; }
+    .badge-played { background: #dcfce7; color: #15803d; }
+    .card-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.35rem;
+    }
+    .btn {
+      padding: 0.42rem 0.75rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #f8fafc;
+      color: var(--text);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary { background: var(--primary); color: white; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-played { background: #dcfce7; color: #15803d; border-color: #86efac; }
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem;
+      margin-bottom: 1.25rem;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .field label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 0.25rem;
+    }
+    .field input, .field select { width: 100%; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 0.7rem 0.85rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: #f8fafc; font-weight: 600; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .backup-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="header-inner">
-      <div>
-        <h1>NJ Public Golf Tracker</h1>
-        <p class="subtitle">Track every public, county, and municipal golf course across New Jersey</p>
-      </div>
-      <div class="stats-bar">
-        <div class="stat-pill">
-          <span class="stat-num" id="stat-played">0</span>
-          <span class="stat-label">Played</span>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 64 64">
+            <ellipse cx="32" cy="52" rx="22" ry="7" fill="#22c55e"/>
+            <ellipse cx="32" cy="52" rx="6" ry="2.2" fill="#052e16"/>
+            <rect x="30.5" y="11" width="3" height="41" rx="1.5" fill="#f8fafc"/>
+            <path d="M33.5 12 L52 20 L33.5 28 Z" fill="#ef4444"/>
+          </svg>
         </div>
-        <div class="stat-pill">
-          <span class="stat-num" id="stat-remaining">142</span>
-          <span class="stat-label">Remaining</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-num" id="stat-rounds">0</span>
-          <span class="stat-label">Rounds</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-num" id="stat-hcp">--</span>
-          <span class="stat-label">Est. Hcp</span>
+        <div>
+          <h1>NJ Public Golf Tracker</h1>
+          <div class="subtitle">142 Public & Municipal Courses Across New Jersey</div>
         </div>
       </div>
     </div>
   </header>
 
   <div class="container">
-    <div class="progress-wrap">
-      <div class="progress-header">
-        <span>Statewide Public Course Completion</span>
-        <span id="progress-text">0 / 142 (0.0%)</span>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Courses Played</div>
+        <div class="stat-value" id="statPlayed">0 / 142</div>
+        <div class="stat-sub" id="statRemaining">142 remaining</div>
       </div>
-      <div class="progress-track">
-        <div class="progress-fill" id="progress-fill"></div>
+      <div class="stat-card">
+        <div class="stat-label">Completion</div>
+        <div class="stat-value" id="statPct">0%</div>
+        <div class="stat-sub">Garden State Quest</div>
       </div>
-      <div class="county-toggle-row">
-        <span style="font-size:0.8rem; color:var(--muted);">Click any county card to filter the map &amp; list</span>
-        <button type="button" class="secondary" id="toggle-counties-btn" onclick="toggleCountyGrid()">Show County Breakdown</button>
+      <div class="stat-card">
+        <div class="stat-label">Rounds Logged</div>
+        <div class="stat-value" id="statRounds">0</div>
+        <div class="stat-sub" id="statAvgScore">Avg Score: —</div>
       </div>
-      <div class="county-grid hidden" id="county-grid"></div>
+      <div class="stat-card">
+        <div class="stat-label">Est. Handicap Index</div>
+        <div class="stat-value" id="statHcp">—</div>
+        <div class="stat-sub">USGA-style differential</div>
+      </div>
     </div>
 
-    <div class="grid-main">
-      <div class="card">
-        <div class="card-header">
-          <span>Interactive NJ Course Map</span>
-          <span class="map-hint">Click map first to enable scroll zoom</span>
-          <button class="secondary" onclick="resetMapView()">Reset Zoom</button>
-        </div>
+    <div class="progress-card">
+      <div class="progress-top">
+        <span id="progressLabel">Overall NJ Progress: 0 of 142 Courses (0%)</span>
+        <button class="county-toggle-btn" id="toggleCountyBtn" type="button">Show County Breakdown (21)</button>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+      <div class="county-grid" id="countyGrid"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="explore">Map & Courses</button>
+      <button class="tab-btn" data-tab="rounds">Round Logger & Handicap</button>
+      <button class="tab-btn" data-tab="backup">Backup & Export</button>
+    </div>
+
+    <div class="panel active" id="panel-explore">
+      <div class="controls">
+        <input type="text" id="searchInput" placeholder="Search course name, town, or county..." />
+        <select id="regionFilter">
+          <option value="ALL">All Regions</option>
+          <option value="North">North Jersey</option>
+          <option value="Central">Central Jersey</option>
+          <option value="South">South Jersey</option>
+          <option value="Shore">Jersey Shore</option>
+        </select>
+        <select id="countyFilter">
+          <option value="ALL">All Counties</option>
+        </select>
+        <select id="statusFilter">
+          <option value="ALL">All Statuses</option>
+          <option value="PLAYED">Played Only</option>
+          <option value="UNPLAYED">Not Played Yet</option>
+        </select>
+      </div>
+
+      <div class="map-wrap">
         <div id="map"></div>
+        <div class="map-hint">Click map to enable scroll zoom</div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <span>Course Checklist (<span id="visible-count">142</span>)</span>
-        </div>
-        <div class="filters">
-          <input type="text" id="search-input" placeholder="Search course or town..." oninput="renderAll()" />
-          <select id="county-filter" onchange="renderAll()">
-            <option value="">All Counties</option>
-          </select>
-          <select id="status-filter" onchange="renderAll()">
-            <option value="all">All Statuses</option>
-            <option value="played">Played Only</option>
-            <option value="unplayed">Not Played</option>
-          </select>
-        </div>
-        <div class="course-list" id="course-list"></div>
+      <div class="course-list" id="courseList"></div>
+    </div>
+
+    <div class="panel" id="panel-rounds">
+      <div class="form-card">
+        <h3 style="font-size:1.05rem;color:var(--primary);">Log a Round</h3>
+        <form id="roundForm">
+          <div class="form-grid">
+            <div class="field">
+              <label>Course</label>
+              <select id="roundCourse" required></select>
+            </div>
+            <div class="field">
+              <label>Date</label>
+              <input type="date" id="roundDate" required />
+            </div>
+            <div class="field">
+              <label>Score</label>
+              <input type="number" id="roundScore" min="50" max="180" placeholder="e.g. 88" required />
+            </div>
+            <div class="field">
+              <label>Tees Played</label>
+              <select id="roundTees">
+                <option value="White">White</option>
+                <option value="Blue">Blue</option>
+                <option value="Gold">Gold</option>
+                <option value="Red">Red</option>
+                <option value="Black">Black / Tips</option>
+                <option value="Combo">Combo</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Total Yardage (opt.)</label>
+              <input type="number" id="roundYards" min="1000" max="8000" placeholder="e.g. 6250" />
+            </div>
+            <div class="field">
+              <label>Course Rating (opt.)</label>
+              <input type="number" step="0.1" id="roundRating" placeholder="e.g. 70.4" />
+            </div>
+            <div class="field">
+              <label>Slope Rating (opt.)</label>
+              <input type="number" id="roundSlope" min="55" max="155" placeholder="e.g. 124" />
+            </div>
+            <div class="field">
+              <label>Notes (opt.)</label>
+              <input type="text" id="roundNotes" placeholder="Windy, great greens..." />
+            </div>
+          </div>
+          <div style="margin-top:0.9rem;">
+            <button type="submit" class="btn btn-primary">Save Round</button>
+          </div>
+        </form>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Course</th>
+              <th>Score</th>
+              <th>Tees / Yards</th>
+              <th>Diff.</th>
+              <th>Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="roundsBody"></tbody>
+        </table>
       </div>
     </div>
 
-    <div class="section-bottom">
-      <div class="card">
-        <div class="card-header">
-          <span>Round Logger &amp; Handicap Estimator</span>
-        </div>
-        <form class="form-grid" onsubmit="addRound(event)">
-          <select id="round-course" class="full" required></select>
-          <input type="date" id="round-date" required />
-          <input type="number" id="round-score" placeholder="Gross Score (e.g. 88)" min="50" max="180" required />
-          <select id="round-tees">
-            <option value="">Tees Played (Optional)</option>
-            <option value="Black / Championship">Black / Championship</option>
-            <option value="Blue / Back">Blue / Back</option>
-            <option value="White / Middle">White / Middle</option>
-            <option value="Gold / Senior">Gold / Senior</option>
-            <option value="Red / Forward">Red / Forward</option>
-          </select>
-          <input type="number" id="round-yardage" placeholder="Total Yardage (e.g. 6250)" min="1000" max="8500" />
-          <input type="number" step="0.1" id="round-rating" placeholder="Course Rating (e.g. 70.4)" />
-          <input type="number" id="round-slope" placeholder="Slope Rating (e.g. 124)" />
-          <button type="submit" class="full">Save Round</button>
-        </form>
-        <div class="round-list" id="round-list"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <span>Backup, Export &amp; Reset</span>
-        </div>
-        <div class="tools-body">
-          <p style="margin:0; font-size:0.88rem; color:var(--muted);">
-            Your checklist and logged rounds save automatically in your browser. Export backups anytime to move data across devices.
-          </p>
-          <div class="btn-row">
-            <button onclick="exportCSV()">Export CSV</button>
-            <button class="secondary" onclick="exportJSON()">Download JSON Backup</button>
-            <button class="secondary" onclick="document.getElementById('import-file').click()">Restore JSON</button>
-            <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJSON(event)" />
-          </div>
-          <div class="btn-row">
-            <button class="secondary" onclick="resetToDefault25()">Reset to Initial 25 Played</button>
-          </div>
-        </div>
+    <div class="panel" id="panel-backup">
+      <div class="backup-box">
+        <button class="btn btn-primary" id="exportJsonBtn" type="button">Download JSON Backup</button>
+        <button class="btn" id="exportCsvBtn" type="button">Export Rounds CSV</button>
+        <label class="btn" style="cursor:pointer;">
+          Restore JSON Backup
+          <input type="file" id="importJsonInput" accept=".json" style="display:none;" />
+        </label>
       </div>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const NJ_COURSES = [
-      { id: 1, name: "Francis A. Byrne Golf Course", town: "West Orange", county: "Essex", type: "Public / County", lat: 40.7932, lng: -74.2654, initialPlayed: true },
-      { id: 2, name: "Hendricks Field Golf Course", town: "Belleville", county: "Essex", type: "Public / County", lat: 40.7938, lng: -74.1678, initialPlayed: true },
-      { id: 3, name: "Weequahic Park Golf Course", town: "Newark", county: "Essex", type: "Public / County", lat: 40.7042, lng: -74.2059, initialPlayed: true },
-      { id: 4, name: "Galloping Hill Golf Course", town: "Kenilworth", county: "Union", type: "Public / County", lat: 40.6865, lng: -74.2818, initialPlayed: true },
-      { id: 5, name: "Ash Brook Golf Course", town: "Scotch Plains", county: "Union", type: "Public / County", lat: 40.6385, lng: -74.3765, initialPlayed: true },
-      { id: 6, name: "Berkshire Valley Golf Course", town: "Oak Ridge", county: "Morris", type: "Public / County", lat: 41.0084, lng: -74.5441, initialPlayed: true },
-      { id: 7, name: "Flanders Valley Golf Course", town: "Flanders", county: "Morris", type: "Public / County", lat: 40.8442, lng: -74.7161, initialPlayed: true },
-      { id: 8, name: "Pinch Brook Golf Course", town: "Florham Park", county: "Morris", type: "Public / County", lat: 40.7797, lng: -74.3854, initialPlayed: true },
-      { id: 9, name: "Sunset Valley Golf Course", town: "Pompton Plains", county: "Morris", type: "Public / County", lat: 40.9634, lng: -74.3218, initialPlayed: true },
-      { id: 10, name: "Meadows Golf Club", town: "Lincoln Park", county: "Morris", type: "Public", lat: 40.9221, lng: -74.2932, initialPlayed: false },
-      { id: 11, name: "Bowling Green Golf Club", town: "Oak Ridge", county: "Morris", type: "Public", lat: 41.0182, lng: -74.5211, initialPlayed: false },
-      { id: 12, name: "Farmstead Golf & Country Club", town: "Lafayette", county: "Sussex", type: "Public", lat: 41.0772, lng: -74.6851, initialPlayed: false },
-      { id: 13, name: "Knoll Country Club (West)", town: "Parsippany", county: "Morris", type: "Public / Muni", lat: 40.8921, lng: -74.3982, initialPlayed: false },
-      { id: 14, name: "Knoll Country Club (East)", town: "Parsippany", county: "Morris", type: "Public / Muni", lat: 40.8935, lng: -74.3912, initialPlayed: false },
-      { id: 15, name: "Minebrook Golf Club", town: "Hackettstown", county: "Morris", type: "Public", lat: 40.8312, lng: -74.8124, initialPlayed: false },
-      { id: 16, name: "Darlington Golf Course", town: "Mahwah", county: "Bergen", type: "Public / County", lat: 41.0778, lng: -74.1812, initialPlayed: true },
-      { id: 17, name: "Orchard Hills Golf Course", town: "Paramus", county: "Bergen", type: "Public / County", lat: 40.9585, lng: -74.0812, initialPlayed: false },
-      { id: 18, name: "Overpeck Golf Course", town: "Teaneck", county: "Bergen", type: "Public / County", lat: 40.8732, lng: -74.0185, initialPlayed: false },
-      { id: 19, name: "Rockleigh Golf Course", town: "Rockleigh", county: "Bergen", type: "Public / County", lat: 41.0012, lng: -73.9385, initialPlayed: false },
-      { id: 20, name: "Soldier Hill Golf Course", town: "Emerson", county: "Bergen", type: "Public / County", lat: 40.9785, lng: -74.0312, initialPlayed: false },
-      { id: 21, name: "Valley Brook Golf Course", town: "River Vale", county: "Bergen", type: "Public / County", lat: 40.9912, lng: -74.0112, initialPlayed: false },
-      { id: 22, name: "Paramus Golf Course", town: "Paramus", county: "Bergen", type: "Public / Muni", lat: 40.9312, lng: -74.0885, initialPlayed: false },
-      { id: 23, name: "River Vale Country Club", town: "River Vale", county: "Bergen", type: "Public", lat: 41.0124, lng: -74.0085, initialPlayed: false },
-      { id: 24, name: "Emerson Golf Club", town: "Emerson", county: "Bergen", type: "Public", lat: 40.9812, lng: -74.0212, initialPlayed: false },
-      { id: 25, name: "Preakness Valley Golf Course (West)", town: "Wayne", county: "Passaic", type: "Public / County", lat: 40.9312, lng: -74.2212, initialPlayed: true },
-      { id: 26, name: "Preakness Valley Golf Course (East)", town: "Wayne", county: "Passaic", type: "Public / County", lat: 40.9345, lng: -74.2156, initialPlayed: false },
-      { id: 27, name: "Passaic County Golf Course", town: "Wayne", county: "Passaic", type: "Public / County", lat: 40.9321, lng: -74.2185, initialPlayed: false },
-      { id: 28, name: "Tamarack Golf Course (East)", town: "East Brunswick", county: "Middlesex", type: "Public / County", lat: 40.4285, lng: -74.4185, initialPlayed: true },
-      { id: 29, name: "Tamarack Golf Course (West)", town: "East Brunswick", county: "Middlesex", type: "Public / County", lat: 40.4295, lng: -74.4215, initialPlayed: false },
-      { id: 30, name: "Raritan Landing Golf Course", town: "Piscataway", county: "Middlesex", type: "Public / County", lat: 40.5385, lng: -74.4685, initialPlayed: true },
-      { id: 31, name: "The Meadows at Middlesex", town: "Plainsboro", county: "Middlesex", type: "Public / County", lat: 40.3412, lng: -74.5712, initialPlayed: false },
-      { id: 32, name: "Rutgers University Golf Course", town: "Piscataway", county: "Middlesex", type: "Public", lat: 40.5212, lng: -74.4612, initialPlayed: true },
-      { id: 33, name: "Concordia Golf Club", town: "Monroe Township", county: "Middlesex", type: "Public", lat: 40.3112, lng: -74.4412, initialPlayed: false },
-      { id: 34, name: "Clearbrook Golf Club", town: "Monroe Township", county: "Middlesex", type: "Public", lat: 40.3185, lng: -74.4512, initialPlayed: false },
-      { id: 35, name: "Rossmoor Golf Club", town: "Monroe Township", county: "Middlesex", type: "Public", lat: 40.3312, lng: -74.4685, initialPlayed: false },
-      { id: 36, name: "Glenwood Country Club", town: "Old Bridge", county: "Middlesex", type: "Public", lat: 40.4012, lng: -74.3312, initialPlayed: false },
-      { id: 37, name: "Hominy Hill Golf Course", town: "Colts Neck", county: "Monmouth", type: "Public / County", lat: 40.2685, lng: -74.1612, initialPlayed: true },
-      { id: 38, name: "Howell Park Golf Course", town: "Farmingdale", county: "Monmouth", type: "Public / County", lat: 40.1712, lng: -74.1785, initialPlayed: true },
-      { id: 39, name: "Charleston Springs Golf Course (North)", town: "Millstone", county: "Monmouth", type: "Public / County", lat: 40.2212, lng: -74.3712, initialPlayed: true },
-      { id: 40, name: "Charleston Springs Golf Course (South)", town: "Millstone", county: "Monmouth", type: "Public / County", lat: 40.2185, lng: -74.3745, initialPlayed: false },
-      { id: 41, name: "Shark River Golf Course", town: "Neptune", county: "Monmouth", type: "Public / County", lat: 40.2012, lng: -74.0512, initialPlayed: false },
-      { id: 42, name: "Bel-Aire Golf Course", town: "Wall", county: "Monmouth", type: "Public / County", lat: 40.1612, lng: -74.0712, initialPlayed: false },
-      { id: 43, name: "Pine Brook Golf Course", town: "Manalapan", county: "Monmouth", type: "Public / County", lat: 40.2912, lng: -74.3112, initialPlayed: false },
-      { id: 44, name: "Knob Hill Golf Club", town: "Manalapan", county: "Monmouth", type: "Public", lat: 40.2785, lng: -74.3612, initialPlayed: false },
-      { id: 45, name: "Pebble Creek Golf Club", town: "Colts Neck", county: "Monmouth", type: "Public", lat: 40.2985, lng: -74.1512, initialPlayed: false },
-      { id: 46, name: "Colts Neck Golf Club", town: "Colts Neck", county: "Monmouth", type: "Public", lat: 40.2712, lng: -74.1912, initialPlayed: false },
-      { id: 47, name: "Cruz Golf Country Club", town: "Farmingdale", county: "Monmouth", type: "Public", lat: 40.1912, lng: -74.1412, initialPlayed: false },
-      { id: 48, name: "Spring Meadow Golf Course", town: "Farmingdale", county: "Monmouth", type: "Public / State", lat: 40.1685, lng: -74.1485, initialPlayed: false },
-      { id: 49, name: "Sun Eagles Golf Club", town: "Eatontown", county: "Monmouth", type: "Public", lat: 40.2812, lng: -74.0612, initialPlayed: false },
-      { id: 50, name: "Twin Brook Golf Center", town: "Tinton Falls", county: "Monmouth", type: "Public", lat: 40.2912, lng: -74.0885, initialPlayed: false },
-      { id: 51, name: "Neshanic Valley Golf Course", town: "Neshanic Station", county: "Somerset", type: "Public / County", lat: 40.5112, lng: -74.7112, initialPlayed: true },
-      { id: 52, name: "Spooky Brook Golf Course", town: "Somerset", county: "Somerset", type: "Public / County", lat: 40.5012, lng: -74.5412, initialPlayed: true },
-      { id: 53, name: "Quail Brook Golf Course", town: "Somerset", county: "Somerset", type: "Public / County", lat: 40.5212, lng: -74.5512, initialPlayed: false },
-      { id: 54, name: "Green Knoll Golf Course", town: "Bridgewater", county: "Somerset", type: "Public / County", lat: 40.5812, lng: -74.6312, initialPlayed: true },
-      { id: 55, name: "Warrenbrook Golf Course", town: "Warren", county: "Somerset", type: "Public / County", lat: 40.6312, lng: -74.5112, initialPlayed: false },
-      { id: 56, name: "Royce Brook Golf Club (East)", town: "Hillsborough", county: "Somerset", type: "Public", lat: 40.4812, lng: -74.6212, initialPlayed: false },
-      { id: 57, name: "Heron Glen Golf Course", town: "Ringoes", county: "Hunterdon", type: "Public / County", lat: 40.4512, lng: -74.8512, initialPlayed: true },
-      { id: 58, name: "Mattawang Golf Club", town: "Belle Mead", county: "Somerset", type: "Public", lat: 40.4612, lng: -74.6612, initialPlayed: false },
-      { id: 59, name: "Shippen Manor / Bunker Hill Golf Course", town: "Princeton", county: "Somerset", type: "Public", lat: 40.4212, lng: -74.6112, initialPlayed: false },
-      { id: 60, name: "Tara Greens Golf Center", town: "Somerset", county: "Somerset", type: "Public", lat: 40.4912, lng: -74.5112, initialPlayed: false },
-      { id: 61, name: "Mercer Oaks Golf Course (East)", town: "West Windsor", county: "Mercer", type: "Public / County", lat: 40.2812, lng: -74.6112, initialPlayed: true },
-      { id: 62, name: "Mercer Oaks Golf Course (West)", town: "West Windsor", county: "Mercer", type: "Public / County", lat: 40.2835, lng: -74.6145, initialPlayed: false },
-      { id: 63, name: "Mountain View Golf Course", town: "Ewing", county: "Mercer", type: "Public / County", lat: 40.2912, lng: -74.8212, initialPlayed: false },
-      { id: 64, name: "Princeton Country Club", town: "Princeton", county: "Mercer", type: "Public / County", lat: 40.3212, lng: -74.6512, initialPlayed: false },
-      { id: 65, name: "Hopewell Valley Golf Club", town: "Hopewell", county: "Mercer", type: "Public", lat: 40.3712, lng: -74.7812, initialPlayed: false },
-      { id: 66, name: "Cranbury Golf Club", town: "West Windsor", county: "Mercer", type: "Public", lat: 40.3112, lng: -74.5612, initialPlayed: false },
-      { id: 67, name: "Stony Brook Golf Club", town: "Hopewell", county: "Mercer", type: "Public", lat: 40.3612, lng: -74.7512, initialPlayed: false },
-      { id: 68, name: "High Bridge Hills Golf Club", town: "High Bridge", county: "Hunterdon", type: "Public", lat: 40.6712, lng: -74.8912, initialPlayed: false },
-      { id: 69, name: "Beaver Brook Country Club", town: "Annandale", county: "Hunterdon", type: "Public", lat: 40.6312, lng: -74.8812, initialPlayed: false },
-      { id: 70, name: "Architects Golf Club", town: "Lopatcong", county: "Warren", type: "Public", lat: 40.7112, lng: -75.1512, initialPlayed: false },
-      { id: 71, name: "Harker's Hollow Golf Club", town: "Phillipsburg", county: "Warren", type: "Public", lat: 40.7212, lng: -75.1312, initialPlayed: false },
-      { id: 72, name: "Blair Academy Golf Course", town: "Blairstown", county: "Warren", type: "Public", lat: 40.9812, lng: -74.9612, initialPlayed: false },
-      { id: 73, name: "Apple Mountain Golf & Country Club", town: "Belvidere", county: "Warren", type: "Public", lat: 40.8112, lng: -75.0412, initialPlayed: false },
-      { id: 74, name: "Mine Brook / Panther Valley Public", town: "Allamuchy", county: "Warren", type: "Public", lat: 40.9112, lng: -74.8212, initialPlayed: false },
-      { id: 75, name: "Crystal Springs Resort (Ballyowen)", town: "Hamburg", county: "Sussex", type: "Public / Resort", lat: 41.1612, lng: -74.5712, initialPlayed: true },
-      { id: 76, name: "Crystal Springs Resort (Wild Turkey)", town: "Hamburg", county: "Sussex", type: "Public / Resort", lat: 41.1585, lng: -74.5612, initialPlayed: false },
-      { id: 77, name: "Crystal Springs Resort (Black Bear)", town: "Franklin", county: "Sussex", type: "Public / Resort", lat: 41.1212, lng: -74.5812, initialPlayed: false },
-      { id: 78, name: "Crystal Springs Resort (Cascades)", town: "Hamburg", county: "Sussex", type: "Public / Resort", lat: 41.1555, lng: -74.5585, initialPlayed: false },
-      { id: 79, name: "Crystal Springs Resort (Crystal Springs)", town: "Hamburg", county: "Sussex", type: "Public / Resort", lat: 41.1535, lng: -74.5555, initialPlayed: false },
-      { id: 80, name: "Crystal Springs Resort (Minerals)", town: "Vernon", county: "Sussex", type: "Public / Resort", lat: 41.1812, lng: -74.5112, initialPlayed: false },
-      { id: 81, name: "Great Gorge Golf Club", town: "Vernon", county: "Sussex", type: "Public / Resort", lat: 41.1885, lng: -74.5012, initialPlayed: false },
-      { id: 82, name: "SkyView Golf Club", town: "Sparta", county: "Sussex", type: "Public", lat: 41.0512, lng: -74.6112, initialPlayed: false },
-      { id: 83, name: "Newton Country Club", town: "Newton", county: "Sussex", type: "Public", lat: 41.0612, lng: -74.7612, initialPlayed: false },
-      { id: 84, name: "Culver Lake Golf Club", town: "Branchville", county: "Sussex", type: "Public", lat: 41.1612, lng: -74.7812, initialPlayed: false },
-      { id: 85, name: "High Point Golf Club", town: "Montague", county: "Sussex", type: "Public", lat: 41.3112, lng: -74.7612, initialPlayed: false },
-      { id: 86, name: "Rolling Greens Golf Club", town: "Newton", county: "Sussex", type: "Public", lat: 41.0312, lng: -74.7312, initialPlayed: false },
-      { id: 87, name: "Hidden Acres Golf Course", town: "Hainesville", county: "Sussex", type: "Public", lat: 41.2412, lng: -74.8112, initialPlayed: false },
-      { id: 88, name: "Atlantis Golf Course", town: "Little Egg Harbor", county: "Ocean", type: "Public / County", lat: 39.6112, lng: -74.3412, initialPlayed: false },
-      { id: 89, name: "Forge Pond Golf Course", town: "Brick", county: "Ocean", type: "Public / County", lat: 40.0912, lng: -74.1312, initialPlayed: false },
-      { id: 90, name: "Bey Lea Golf Course", town: "Toms River", county: "Ocean", type: "Public / Muni", lat: 39.9812, lng: -74.1812, initialPlayed: true },
-      { id: 91, name: "Sea Oaks Golf Club", town: "Little Egg Harbor", county: "Ocean", type: "Public", lat: 39.6312, lng: -74.3212, initialPlayed: false },
-      { id: 92, name: "Ocean County Golf Course at Atlantis", town: "Tuckerton", county: "Ocean", type: "Public / County", lat: 39.6155, lng: -74.3385, initialPlayed: false },
-      { id: 93, name: "Eagle Ridge Golf Club", town: "Lakewood", county: "Ocean", type: "Public", lat: 40.0612, lng: -74.2212, initialPlayed: false },
-      { id: 94, name: "Woodlake Country Club", town: "Lakewood", county: "Ocean", type: "Public", lat: 40.0712, lng: -74.1812, initialPlayed: false },
-      { id: 95, name: "Lakewood Country Club", town: "Lakewood", county: "Ocean", type: "Public", lat: 40.0985, lng: -74.2012, initialPlayed: false },
-      { id: 96, name: "Pine Barrens Golf Club", town: "Jackson", county: "Ocean", type: "Public", lat: 40.1112, lng: -74.3312, initialPlayed: false },
-      { id: 97, name: "Gambler Ridge Golf Club", town: "Cream Ridge", county: "Monmouth", type: "Public", lat: 40.1312, lng: -74.5112, initialPlayed: false },
-      { id: 98, name: "Cedar Creek Golf Course", town: "Bayville", county: "Ocean", type: "Public / County", lat: 39.9112, lng: -74.1712, initialPlayed: false },
-      { id: 99, name: "Greenbriar Oceanaire Golf Club", town: "Waretown", county: "Ocean", type: "Public", lat: 39.7912, lng: -74.2312, initialPlayed: false },
-      { id: 100, name: "Rancocas Golf Club", town: "Willingboro", county: "Burlington", type: "Public", lat: 40.0212, lng: -74.8812, initialPlayed: false },
-      { id: 101, name: "Springfield Golf Center", town: "Mount Holly", county: "Burlington", type: "Public", lat: 40.0312, lng: -74.7612, initialPlayed: false },
-      { id: 102, name: "Deerwood Country Club", town: "Westampton", county: "Burlington", type: "Public", lat: 40.0112, lng: -74.8212, initialPlayed: false },
-      { id: 103, name: "Ramblewood Country Club", town: "Mount Laurel", county: "Burlington", type: "Public", lat: 39.9212, lng: -74.9612, initialPlayed: false },
-      { id: 104, name: "Indian Spring Country Club", town: "Marlton", county: "Burlington", type: "Public / Muni", lat: 39.8812, lng: -74.9112, initialPlayed: false },
-      { id: 105, name: "Links Golf Club", town: "Marlton", county: "Burlington", type: "Public", lat: 39.8712, lng: -74.9012, initialPlayed: false },
-      { id: 106, name: "Medford Village Country Club", town: "Medford", county: "Burlington", type: "Public", lat: 39.8912, lng: -74.8112, initialPlayed: false },
-      { id: 107, name: "Golden Pheasant Golf Club", town: "Lumberton", county: "Burlington", type: "Public", lat: 39.9512, lng: -74.8112, initialPlayed: false },
-      { id: 108, name: "Hanover Golf Club", town: "Wrightstown", county: "Burlington", type: "Public", lat: 40.0412, lng: -74.5812, initialPlayed: false },
-      { id: 109, name: "Fountain Green Golf Course", town: "Fort Dix", county: "Burlington", type: "Public / Military", lat: 40.0185, lng: -74.6112, initialPlayed: false },
-      { id: 110, name: "Old York Country Club", town: "Chesterfield", county: "Burlington", type: "Public", lat: 40.1212, lng: -74.6612, initialPlayed: false },
-      { id: 111, name: "Cream Ridge Golf Course", town: "Cream Ridge", county: "Monmouth", type: "Public", lat: 40.1412, lng: -74.5212, initialPlayed: false },
-      { id: 112, name: "Pennsauken Country Club", town: "Pennsauken", county: "Camden", type: "Public / Muni", lat: 39.9612, lng: -75.0412, initialPlayed: false },
-      { id: 113, name: "Valleybrook Country Club", town: "Blackwood", county: "Camden", type: "Public", lat: 39.8012, lng: -75.0512, initialPlayed: false },
-      { id: 114, name: "Freeway Golf Course", town: "Sicklerville", county: "Camden", type: "Public", lat: 39.7512, lng: -75.0112, initialPlayed: false },
-      { id: 115, name: "Kresson Golf Course", town: "Voorhees", county: "Camden", type: "Public", lat: 39.8512, lng: -74.9512, initialPlayed: false },
-      { id: 116, name: "Pitman Golf Course", town: "Sewell", county: "Gloucester", type: "Public / County", lat: 39.7412, lng: -75.1212, initialPlayed: false },
-      { id: 117, name: "Scotland Run Golf Club", town: "Williamstown", county: "Gloucester", type: "Public", lat: 39.6712, lng: -75.0112, initialPlayed: true },
-      { id: 118, name: "RiverWinds Golf & Tennis Club", town: "West Deptford", county: "Gloucester", type: "Public", lat: 39.8612, lng: -75.1912, initialPlayed: false },
-      { id: 119, name: "White Oaks Country Club", town: "Newfield", county: "Gloucester", type: "Public", lat: 39.5612, lng: -75.0112, initialPlayed: false },
-      { id: 120, name: "Town & Country Golf Links", town: "Woodstown", county: "Salem", type: "Public", lat: 39.6512, lng: -75.3412, initialPlayed: false },
-      { id: 121, name: "Wild Oaks Golf Club", town: "Salem", county: "Salem", type: "Public", lat: 39.5512, lng: -75.4412, initialPlayed: false },
-      { id: 122, name: "Running Deer Golf Club", town: "Pittsgrove", county: "Salem", type: "Public", lat: 39.5312, lng: -75.1412, initialPlayed: false },
-      { id: 123, name: "Centerton Golf Club", town: "Pittsgrove", county: "Salem", type: "Public", lat: 39.5212, lng: -75.1712, initialPlayed: false },
-      { id: 124, name: "Seaview Hotel & Golf Club (Bay)", town: "Galloway", county: "Atlantic", type: "Public / Resort", lat: 39.4612, lng: -74.4612, initialPlayed: true },
-      { id: 125, name: "Seaview Hotel & Golf Club (Pines)", town: "Galloway", county: "Atlantic", type: "Public / Resort", lat: 39.4635, lng: -74.4655, initialPlayed: false },
-      { id: 126, name: "Atlantic City Country Club", town: "Northfield", county: "Atlantic", type: "Public", lat: 39.3712, lng: -74.5412, initialPlayed: true },
-      { id: 127, name: "Twisted Dune Golf Club", town: "Egg Harbor Township", county: "Atlantic", type: "Public", lat: 39.3512, lng: -74.5912, initialPlayed: false },
-      { id: 128, name: "Ballamor Golf Club", town: "Egg Harbor Township", county: "Atlantic", type: "Public", lat: 39.3612, lng: -74.6112, initialPlayed: false },
-      { id: 129, name: "McCullough's Emerald Golf Links", town: "Egg Harbor Township", county: "Atlantic", type: "Public / Muni", lat: 39.3812, lng: -74.6212, initialPlayed: false },
-      { id: 130, name: "Harbor Pines Golf Club", town: "Egg Harbor Township", county: "Atlantic", type: "Public", lat: 39.3412, lng: -74.6012, initialPlayed: false },
-      { id: 131, name: "Blue Heron Pines Golf Club", town: "Galloway", county: "Atlantic", type: "Public", lat: 39.5112, lng: -74.5312, initialPlayed: false },
-      { id: 132, name: "Pomona Golf Club", town: "Egg Harbor City", county: "Atlantic", type: "Public", lat: 39.5012, lng: -74.5612, initialPlayed: false },
-      { id: 133, name: "Green Tree Golf Course", town: "Egg Harbor Township", county: "Atlantic", type: "Public / County", lat: 39.4412, lng: -74.6212, initialPlayed: false },
-      { id: 134, name: "Mays Landing Golf & Country Club", town: "Mays Landing", county: "Atlantic", type: "Public", lat: 39.4512, lng: -74.6912, initialPlayed: false },
-      { id: 135, name: "Brigantine Golf Links", town: "Brigantine", county: "Atlantic", type: "Public / Muni", lat: 39.4112, lng: -74.3612, initialPlayed: false },
-      { id: 136, name: "Eastlyn Golf Course", town: "Vineland", county: "Cumberland", type: "Public", lat: 39.4712, lng: -74.9612, initialPlayed: false },
-      { id: 137, name: "Cohanzick Country Club", town: "Fairton", county: "Cumberland", type: "Public", lat: 39.3712, lng: -75.2212, initialPlayed: false },
-      { id: 138, name: "Shore Gate Golf Club", town: "Ocean View", county: "Cape May", type: "Public", lat: 39.1812, lng: -74.7412, initialPlayed: false },
-      { id: 139, name: "Avalon Golf Club", town: "Cape May Court House", county: "Cape May", type: "Public", lat: 39.1112, lng: -74.7812, initialPlayed: false },
-      { id: 140, name: "Cape May National Golf Club", town: "Cape May", county: "Cape May", type: "Public", lat: 38.9812, lng: -74.9112, initialPlayed: false },
-      { id: 141, name: "Laguna Oaks Golf Course", town: "Cape May Court House", county: "Cape May", type: "Public", lat: 39.1212, lng: -74.8112, initialPlayed: false },
-      { id: 142, name: "Heritage Links Golf Club", town: "Cape May Court House", county: "Cape May", type: "Public", lat: 39.0912, lng: -74.8312, initialPlayed: false }
+    const RAW_COURSES = [
+      "1|Galloping Hill Golf Course|Kenilworth|Union|Central|27|40.6844|-74.2874|1",
+      "2|Ash Brook Golf Course|Scotch Plains|Union|Central|18|40.6258|-74.3649|1",
+      "3|Neshanic Valley Golf Course|Neshanic Station|Somerset|Central|27|40.5112|-74.7168|1",
+      "4|Spooky Brook Golf Course|Somerset|Somerset|Central|18|40.5065|-74.5651|1",
+      "5|Quail Brook Golf Course|Somerset|Somerset|Central|18|40.5256|-74.5441|1",
+      "6|Warrenbrook Golf Course|Warren|Somerset|Central|18|40.6189|-74.5021|1",
+      "7|Green Knoll Golf Course|Bridgewater|Somerset|Central|18|40.6012|-74.6143|1",
+      "8|Tamarack Golf Course|East Brunswick|Middlesex|Central|36|40.4437|-74.4326|1",
+      "9|Raritan Landing Golf Course|Piscataway|Middlesex|Central|18|40.5364|-74.4962|1",
+      "10|The Meadows at Middlesex|Plainsboro|Middlesex|Central|18|40.3248|-74.5779|1",
+      "11|Rutgers University Golf Course|Piscataway|Middlesex|Central|18|40.5249|-74.4697|1",
+      "12|Francis A. Byrne Golf Course|West Orange|Essex|North|18|40.7854|-74.2738|1",
+      "13|Hendricks Field Golf Course|Belleville|Essex|North|18|40.7931|-74.1674|1",
+      "14|Weequahic Park Golf Course|Newark|Essex|North|18|40.7042|-74.2054|1",
+      "15|Pinch Brook Golf Course|Florham Park|Morris|North|18|40.7834|-74.3849|1",
+      "16|Flanders Valley Golf Course|Flanders|Morris|North|36|40.8407|-74.6953|1",
+      "17|Sunset Valley Golf Course|Pompton Plains|Morris|North|18|40.9673|-74.3168|1",
+      "18|Berkshire Valley Golf Course|Oak Ridge|Morris|North|18|41.0087|-74.5421|1",
+      "19|Knoll West Country Club|Parsippany|Morris|North|18|40.8924|-74.4032|1",
+      "20|Knoll East Golf Course|Parsippany|Morris|North|18|40.8891|-74.3985|1",
+      "21|Overpeck Golf Course|Teaneck|Bergen|North|18|40.8732|-74.0041|1",
+      "22|Orchard Hills Golf Course|Paramus|Bergen|North|9|40.9531|-74.0692|1",
+      "23|Darlington Golf Course|Mahwah|Bergen|North|18|41.0764|-74.1683|1",
+      "24|Valley Brook Golf Course|River Vale|Bergen|North|18|41.0067|-74.0154|1",
+      "25|Soldier Hill Golf Course|Emerson|Bergen|North|18|40.9752|-74.0358|1",
+      "26|Rockleigh Golf Course|Rockleigh|Bergen|North|27|41.0023|-73.9456|0",
+      "27|Paramus Golf Course|Paramus|Bergen|North|18|40.9462|-74.0849|0",
+      "28|Skyway Golf Course|Jersey City|Hudson|North|9|40.7186|-74.0932|0",
+      "29|Preakness Valley Golf Course|Wayne|Passaic|North|36|40.9438|-74.2187|0",
+      "30|Passaic County Golf Course|Wayne|Passaic|North|18|40.9415|-74.2151|0",
+      "31|High Mountain Golf Club|Franklin Lakes|Passaic|North|18|40.9921|-74.2043|0",
+      "32|Bowling Green Golf Club|Oak Ridge|Morris|North|18|41.0289|-74.5134|0",
+      "33|Meadows Golf Club|Lincoln Park|Morris|North|18|40.9278|-74.2945|0",
+      "34|Anchor Golf Center|Whippany|Morris|North|9|40.8214|-74.4178|0",
+      "35|Twin Willows Par 3|Lincoln Park|Morris|North|9|40.9221|-74.3012|0",
+      "36|East Orange Golf Course|Short Hills|Essex|North|18|40.7512|-74.3245|0",
+      "37|Cedar Hill Golf Course|Livingston|Essex|North|18|40.7798|-74.3312|0",
+      "38|Hyatt Hills Golf Complex|Clark|Union|Central|9|40.6289|-74.3167|0",
+      "39|Colonia Country Club Public|Colonia|Middlesex|Central|18|40.5912|-74.3145|0",
+      "40|Bunker Hill Golf Course|Princeton|Somerset|Central|18|40.4215|-74.6189|0",
+      "41|Royce Brook Golf Club|Hillsborough|Somerset|Central|18|40.5178|-74.6512|0",
+      "42|Mattawang Golf Club|Belle Mead|Somerset|Central|18|40.4689|-74.6745|0",
+      "43|Heron Glen Golf Course|Ringoes|Hunterdon|Central|18|40.4543|-74.8532|0",
+      "44|High Bridge Hills Golf Club|High Bridge|Hunterdon|Central|18|40.6745|-74.8921|0",
+      "45|Beaver Brook Country Club|Annandale|Hunterdon|Central|18|40.6312|-74.8745|0",
+      "46|Architects Golf Club|Lopatcong|Warren|North|18|40.7043|-75.1512|0",
+      "47|Harkers Hollow Golf Club|Phillipsburg|Warren|North|18|40.7289|-75.1345|0",
+      "48|Minebrook Golf Club|Hackettstown|Warren|North|18|40.8345|-74.8412|0",
+      "49|Blair Academy Golf Course|Blairstown|Warren|North|9|40.9854|-74.9587|0",
+      "50|Crystal Springs Golf Club|Hamburg|Sussex|North|18|41.1589|-74.5745|0",
+      "51|Ballyowen Golf Club|Hamburg|Sussex|North|18|41.1745|-74.5689|0",
+      "52|Wild Turkey Golf Club|Hamburg|Sussex|North|18|41.1623|-74.5712|0",
+      "53|Black Bear Golf Club|Franklin|Sussex|North|18|41.1145|-74.5889|0",
+      "54|Cascades Golf Course|Hamburg|Sussex|North|9|41.1601|-74.5732|0",
+      "55|Minerals Golf Club|Vernon|Sussex|North|9|41.1889|-74.5345|0",
+      "56|Great Gorge Golf Club|Vernon|Sussex|North|27|41.1945|-74.5189|0",
+      "57|Farmstead Golf & Country Club|Lafayette|Sussex|North|27|41.0845|-74.6912|0",
+      "58|SkyView Golf Club|Sparta|Sussex|North|18|41.0412|-74.6145|0",
+      "59|Newton Country Club|Newton|Sussex|North|18|41.0589|-74.7612|0",
+      "60|Culver Lake Golf Club|Branchville|Sussex|North|9|41.1645|-74.7889|0",
+      "61|Hidden Acres Golf Course|Wantage|Sussex|North|9|41.2145|-74.6312|0",
+      "62|Rolling Greens Golf Club|Newton|Sussex|North|18|41.0289|-74.7412|0",
+      "63|Hominy Hill Golf Course|Colts Neck|Monmouth|Shore|18|40.2645|-74.1612|0",
+      "64|Howell Park Golf Course|Farmingdale|Monmouth|Shore|18|40.1689|-74.1945|0",
+      "65|Charleston Springs Golf Course|Millstone|Monmouth|Central|36|40.2145|-74.3712|0",
+      "66|Shark River Golf Course|Neptune|Monmouth|Shore|18|40.2045|-74.0512|0",
+      "67|Bel-Aire Golf Course|Wall|Monmouth|Shore|18|40.1589|-74.0645|0",
+      "68|Pine Brook Golf Course|Manalapan|Monmouth|Central|18|40.3012|-74.3245|0",
+      "69|Pebble Creek Golf Club|Colts Neck|Monmouth|Shore|18|40.2889|-74.1745|0",
+      "70|Colts Neck Golf Club|Colts Neck|Monmouth|Shore|18|40.2945|-74.1989|0",
+      "71|Knob Hill Golf Club|Manalapan|Monmouth|Central|18|40.2612|-74.3545|0",
+      "72|Battleground Country Club|Manalapan|Monmouth|Central|18|40.2789|-74.3312|0",
+      "73|Gambler Ridge Golf Club|Cream Ridge|Monmouth|Central|18|40.1245|-74.5189|0",
+      "74|Cream Ridge Golf Course|Cream Ridge|Monmouth|Central|18|40.1389|-74.5245|0",
+      "75|Cruz Golf Country Club|Farmingdale|Monmouth|Shore|18|40.1845|-74.1512|0",
+      "76|Suneagles Golf Club|Eatontown|Monmouth|Shore|18|40.2845|-74.0689|0",
+      "77|Old Orchard Country Club|Eatontown|Monmouth|Shore|18|40.2812|-74.0545|0",
+      "78|Twin Brook Golf Center|Tinton Falls|Monmouth|Shore|9|40.3045|-74.0912|0",
+      "79|Colonial Terrace Golf Club|Wanamassa|Monmouth|Shore|9|40.2389|-74.0245|0",
+      "80|Mercer Oaks Golf Course|West Windsor|Mercer|Central|36|40.2845|-74.6189|0",
+      "81|Mountain View Golf Course|Ewing|Mercer|Central|18|40.2889|-74.8145|0",
+      "82|Princeton Country Club|West Windsor|Mercer|Central|18|40.3289|-74.6412|0",
+      "83|Hopewell Valley Golf Club|Hopewell|Mercer|Central|18|40.3745|-74.7689|0",
+      "84|Stony Brook Golf Club|Hopewell|Mercer|Central|9|40.3612|-74.7545|0",
+      "85|Miramar Golf Course|Trenton|Mercer|Central|9|40.2312|-74.7345|0",
+      "86|Eagle Ridge Golf Club|Lakewood|Ocean|Shore|27|40.0645|-74.2312|0",
+      "87|Woodlake Country Club|Lakewood|Ocean|Shore|18|40.0789|-74.1945|0",
+      "88|Lakewood Country Club|Lakewood|Ocean|Shore|18|40.0945|-74.1989|0",
+      "89|Forge Pond Golf Course|Brick|Ocean|Shore|18|40.0712|-74.1345|0",
+      "90|Ocean County Golf Course at Atlantis|Little Egg Harbor|Ocean|Shore|18|39.6045|-74.3312|0",
+      "91|Bey Lea Golf Course|Toms River|Ocean|Shore|18|39.9745|-74.1812|0",
+      "92|Cedar Creek Golf Course|Bayville|Ocean|Shore|18|39.9045|-74.1645|0",
+      "93|Pine Barrens Golf Club|Jackson|Ocean|Central|18|40.0889|-74.3612|0",
+      "94|Greenbriar Oceanaire Golf Club|Waretown|Ocean|Shore|18|39.7945|-74.2245|0",
+      "95|Sea Oaks Golf Club|Little Egg Harbor|Ocean|Shore|18|39.6189|-74.3412|0",
+      "96|LBI National Golf & Resort|Little Egg Harbor|Ocean|Shore|18|39.6245|-74.3512|0",
+      "97|Hanover Golf Club|Wrightstown|Burlington|South|18|40.0389|-74.6145|0",
+      "98|Fountain Green Golf Course|Fort Dix|Burlington|South|18|40.0145|-74.6012|0",
+      "99|Rancocas Golf Club|Willingboro|Burlington|South|18|40.0189|-74.8745|0",
+      "100|Springfield Golf Center|Mount Holly|Burlington|South|18|40.0245|-74.7812|0",
+      "101|Deerwood Country Club|Westampton|Burlington|South|18|40.0112|-74.8245|0",
+      "102|Burlington Country Club Public|Mount Holly|Burlington|South|18|39.9945|-74.8012|0",
+      "103|Golden Pheasant Golf Club|Medford|Burlington|South|18|39.8845|-74.8145|0",
+      "104|Medford Lakes Country Club|Medford|Burlington|South|18|39.8612|-74.8012|0",
+      "105|Pinelands Golf Club|Hammonton|Burlington|South|18|39.6845|-74.7612|0",
+      "106|Indian Spring Country Club|Marlton|Burlington|South|18|39.8889|-74.9145|0",
+      "107|Ramblewood Country Club|Mount Laurel|Burlington|South|27|39.9245|-74.9512|0",
+      "108|Links Golf Club|Marlton|Burlington|South|18|39.8745|-74.9012|0",
+      "109|Willow Brook Country Club|Moorestown|Burlington|South|18|39.9845|-74.9312|0",
+      "110|Pennsauken Country Club|Pennsauken|Camden|South|18|39.9545|-75.0412|0",
+      "111|Cooper River Golf Club|Pennsauken|Camden|South|9|39.9245|-75.0612|0",
+      "112|Valleybrook Country Club|Blackwood|Camden|South|18|39.8045|-75.0512|0",
+      "113|Freeway Golf Course|Sicklerville|Camden|South|18|39.7445|-75.0112|0",
+      "114|Kresson Golf Course|Voorhees|Camden|South|18|39.8545|-74.9412|0",
+      "115|Big Timber Creek Golf Club|Sicklerville|Camden|South|9|39.7512|-75.0245|0",
+      "116|Ron Jaworski's RiverWinds Golf Club|West Deptford|Gloucester|South|18|39.8645|-75.1912|0",
+      "117|Pitman Golf Course|Sewell|Gloucester|South|18|39.7489|-75.1245|0",
+      "118|Westwood Golf Club|West Deptford|Gloucester|South|18|39.8345|-75.1712|0",
+      "119|Wedgwood Country Club|Turnersville|Gloucester|South|18|39.7645|-75.0712|0",
+      "120|Scotland Run Golf Club|Williamstown|Gloucester|South|18|39.6645|-74.9912|0",
+      "121|White Oaks Country Club|Newfield|Gloucester|South|18|39.5645|-74.9812|0",
+      "122|Town & Country Golf Links|Woodstown|Salem|South|18|39.6445|-75.3412|0",
+      "123|Wild Oaks Golf Club|Salem|Salem|South|18|39.5689|-75.4412|0",
+      "124|Centerton Golf Club|Pittsgrove|Salem|South|18|39.5345|-75.2312|0",
+      "125|Running Deer Golf Club|Pittsgrove|Salem|South|18|39.5489|-75.1912|0",
+      "126|Eastlyn Golf Course|Vineland|Cumberland|South|18|39.4845|-74.9712|0",
+      "127|Latona Country Club|Buena|Cumberland|South|9|39.5245|-74.9312|0",
+      "128|Seaview Golf Club - Bay Course|Galloway|Atlantic|Shore|18|39.4645|-74.4512|0",
+      "129|Seaview Golf Club - Pines Course|Galloway|Atlantic|Shore|18|39.4689|-74.4589|0",
+      "130|Blue Heron Pines Golf Club|Egg Harbor City|Atlantic|Shore|18|39.5045|-74.5612|0",
+      "131|Twisted Dune Golf Club|Egg Harbor Township|Atlantic|Shore|18|39.3645|-74.5812|0",
+      "132|Ballamor Golf Club|Egg Harbor Township|Atlantic|Shore|18|39.3789|-74.5712|0",
+      "133|McCullough's Emerald Golf Links|Egg Harbor Township|Atlantic|Shore|18|39.3845|-74.6112|0",
+      "134|Harbor Pines Golf Club|Egg Harbor Township|Atlantic|Shore|18|39.3545|-74.6012|0",
+      "135|Mays Landing Golf & Country Club|Mays Landing|Atlantic|Shore|18|39.4345|-74.6912|0",
+      "136|Brigantine Golf Links|Brigantine|Atlantic|Shore|18|39.4145|-74.3612|0",
+      "137|Pomona Golf Club|Egg Harbor City|Atlantic|Shore|9|39.4889|-74.5512|0",
+      "138|Cape May National Golf Club|Cape May|Cape May|Shore|18|38.9745|-74.9112|0",
+      "139|Shore Gate Golf Club|Ocean View|Cape May|Shore|18|39.1845|-74.7312|0",
+      "140|Avalon Golf Club|Cape May Court House|Cape May|Shore|18|39.1045|-74.7812|0",
+      "141|Heritage Links Golf Club|Cape May Court House|Cape May|Shore|9|39.0745|-74.8112|0",
+      "142|Laguna Oaks Golf Course|Cape May Court House|Cape May|Shore|9|39.0889|-74.8212|0"
     ];
 
-    const STORAGE_KEY_PLAYED = "nj_golf_played_ids_v1";
-    const STORAGE_KEY_ROUNDS = "nj_golf_rounds_v1";
+    const COURSES = RAW_COURSES.map(row => {
+      const p = row.split("|");
+      return {
+        id: Number(p[0]),
+        name: p[1],
+        city: p[2],
+        county: p[3],
+        region: p[4],
+        holes: Number(p[5]),
+        lat: Number(p[6]),
+        lng: Number(p[7]),
+        defaultPlayed: p[8] === "1"
+      };
+    });
 
-    let playedSet = new Set();
+    const STORAGE_PLAYED = "nj_golf_played_v2";
+    const STORAGE_ROUNDS = "nj_golf_rounds_v2";
+
+    let playedIds = new Set();
     let rounds = [];
-    let map;
-    let markersLayer;
+    let selectedCounty = "ALL";
 
-    function initData() {
-      const savedPlayed = localStorage.getItem(STORAGE_KEY_PLAYED);
+    function loadState() {
+      const savedPlayed = localStorage.getItem(STORAGE_PLAYED);
       if (savedPlayed) {
-        playedSet = new Set(JSON.parse(savedPlayed));
+        playedIds = new Set(JSON.parse(savedPlayed));
       } else {
-        NJ_COURSES.forEach(c => {
-          if (c.initialPlayed) playedSet.add(c.id);
-        });
+        COURSES.forEach(c => { if (c.defaultPlayed) playedIds.add(c.id); });
         savePlayed();
       }
-      const savedRounds = localStorage.getItem(STORAGE_KEY_ROUNDS);
-      if (savedRounds) {
-        rounds = JSON.parse(savedRounds);
-      }
+      const savedRounds = localStorage.getItem(STORAGE_ROUNDS);
+      if (savedRounds) rounds = JSON.parse(savedRounds);
     }
 
     function savePlayed() {
-      localStorage.setItem(STORAGE_KEY_PLAYED, JSON.stringify([...playedSet]));
+      localStorage.setItem(STORAGE_PLAYED, JSON.stringify([...playedIds]));
     }
 
     function saveRounds() {
-      localStorage.setItem(STORAGE_KEY_ROUNDS, JSON.stringify(rounds));
+      localStorage.setItem(STORAGE_ROUNDS, JSON.stringify(rounds));
     }
 
-    function initMap() {
-      map = L.map("map", {
-        scrollWheelZoom: false
-      }).setView([40.15, -74.55], 8);
+    const map = L.map("map", { scrollWheelZoom: false }).setView([40.15, -74.65], 8);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
 
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap contributors"
-      }).addTo(map);
+    map.on("click", () => map.scrollWheelZoom.enable());
+    map.on("mouseout", () => map.scrollWheelZoom.disable());
 
-      map.on("focus", () => map.scrollWheelZoom.enable());
-      map.on("blur", () => map.scrollWheelZoom.disable());
-      map.on("click", () => map.scrollWheelZoom.enable());
+    const markerLayer = L.layerGroup().addTo(map);
 
-      markersLayer = L.layerGroup().addTo(map);
+    function makeIcon(isPlayed) {
+      const color = isPlayed ? "#16a34a" : "#dc2626";
+      return L.divIcon({
+        className: "",
+        html: `<div style="width:14px;height:14px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
     }
 
-    function resetMapView() {
-      map.setView([40.15, -74.55], 8);
-    }
-
-    function populateFilters() {
-      const counties = [...new Set(NJ_COURSES.map(c => c.county))].sort();
-      const countySelect = document.getElementById("county-filter");
-      counties.forEach(county => {
+    function populateDropdowns() {
+      const counties = [...new Set(COURSES.map(c => c.county))].sort();
+      const countyFilter = document.getElementById("countyFilter");
+      counties.forEach(ct => {
         const opt = document.createElement("option");
-        opt.value = county;
-        opt.textContent = county + " County";
-        countySelect.appendChild(opt);
+        opt.value = ct;
+        opt.textContent = ct + " County";
+        countyFilter.appendChild(opt);
       });
 
-      const courseSelect = document.getElementById("round-course");
-      [...NJ_COURSES].sort((a, b) => a.name.localeCompare(b.name)).forEach(c => {
+      const roundCourse = document.getElementById("roundCourse");
+      [...COURSES].sort((a, b) => a.name.localeCompare(b.name)).forEach(c => {
         const opt = document.createElement("option");
         opt.value = c.id;
-        opt.textContent = `${c.name} (${c.town})`;
-        courseSelect.appendChild(opt);
+        opt.textContent = `${c.name} (${c.city})`;
+        roundCourse.appendChild(opt);
       });
 
-      document.getElementById("round-date").valueAsDate = new Date();
+      document.getElementById("roundDate").valueAsDate = new Date();
     }
 
-    function toggleCountyGrid() {
-      const grid = document.getElementById("county-grid");
-      const btn = document.getElementById("toggle-counties-btn");
-      const isHidden = grid.classList.toggle("hidden");
-      btn.textContent = isHidden ? "Show County Breakdown" : "Hide County Breakdown";
-    }
+    function updateStatsAndProgress() {
+      const total = COURSES.length;
+      const count = playedIds.size;
+      const pct = Math.round((count / total) * 100);
 
-    function selectCountyFromCard(countyName) {
-      const countySelect = document.getElementById("county-filter");
-      countySelect.value = (countySelect.value === countyName) ? "" : countyName;
-      renderAll();
+      document.getElementById("statPlayed").textContent = `${count} / ${total}`;
+      document.getElementById("statRemaining").textContent = `${total - count} remaining`;
+      document.getElementById("statPct").textContent = `${pct}%`;
+      document.getElementById("progressLabel").textContent = `Overall NJ Progress: ${count} of ${total} Courses (${pct}%)`;
+      document.getElementById("progressFill").style.width = `${pct}%`;
+
+      document.getElementById("statRounds").textContent = rounds.length;
+      if (rounds.length > 0) {
+        const avg = (rounds.reduce((s, r) => s + Number(r.score), 0) / rounds.length).toFixed(1);
+        document.getElementById("statAvgScore").textContent = `Avg Score: ${avg}`;
+      } else {
+        document.getElementById("statAvgScore").textContent = "Avg Score: —";
+      }
+
+      const diffs = rounds.filter(r => r.diff !== null).map(r => r.diff).sort((a, b) => a - b);
+      if (diffs.length >= 1) {
+        const slice = diffs.slice(0, Math.min(8, diffs.length));
+        const hcp = (slice.reduce((s, d) => s + d, 0) / slice.length * 0.96).toFixed(1);
+        document.getElementById("statHcp").textContent = hcp;
+      } else {
+        document.getElementById("statHcp").textContent = "—";
+      }
+
+      renderCountyBreakdown();
     }
 
     function renderCountyBreakdown() {
-      const grid = document.getElementById("county-grid");
-      const activeCounty = document.getElementById("county-filter").value;
-      const counties = [...new Set(NJ_COURSES.map(c => c.county))].sort();
-
-      grid.innerHTML = counties.map(county => {
-        const inCounty = NJ_COURSES.filter(c => c.county === county);
-        const playedInCounty = inCounty.filter(c => playedSet.has(c.id)).length;
-        const pct = inCounty.length ? Math.round((playedInCounty / inCounty.length) * 100) : 0;
-        const isActive = activeCounty === county ? "active" : "";
-        return `
-          <div class="county-card ${isActive}" onclick="selectCountyFromCard('${county}')">
-            <div class="county-card-top">
-              <span>${county}</span>
-              <span>${playedInCounty}/${inCounty.length} (${pct}%)</span>
-            </div>
-            <div class="county-mini-track">
-              <div class="county-mini-fill" style="width:${pct}%"></div>
-            </div>
+      const grid = document.getElementById("countyGrid");
+      const counties = [...new Set(COURSES.map(c => c.county))].sort();
+      grid.innerHTML = "";
+      counties.forEach(ct => {
+        const list = COURSES.filter(c => c.county === ct);
+        const done = list.filter(c => playedIds.has(c.id)).length;
+        const pct = Math.round((done / list.length) * 100);
+        const div = document.createElement("div");
+        div.className = "county-item" + (selectedCounty === ct ? " active" : "");
+        div.innerHTML = `
+          <div class="county-item-top">
+            <span>${ct}</span>
+            <span>${done}/${list.length} (${pct}%)</span>
+          </div>
+          <div class="county-mini-bar">
+            <div class="county-mini-fill" style="width:${pct}%"></div>
           </div>
         `;
-      }).join("");
-    }
-
-    function togglePlayed(id) {
-      if (playedSet.has(id)) {
-        playedSet.delete(id);
-      } else {
-        playedSet.add(id);
-      }
-      savePlayed();
-      renderAll();
+        div.addEventListener("click", () => {
+          selectedCounty = (selectedCounty === ct) ? "ALL" : ct;
+          document.getElementById("countyFilter").value = selectedCounty;
+          renderCourses();
+          renderCountyBreakdown();
+        });
+        grid.appendChild(div);
+      });
     }
 
     function getFilteredCourses() {
-      const query = document.getElementById("search-input").value.trim().toLowerCase();
-      const county = document.getElementById("county-filter").value;
-      const status = document.getElementById("status-filter").value;
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const region = document.getElementById("regionFilter").value;
+      const county = document.getElementById("countyFilter").value;
+      const status = document.getElementById("statusFilter").value;
 
-      return NJ_COURSES.filter(c => {
-        const isPlayed = playedSet.has(c.id);
-        if (status === "played" && !isPlayed) return false;
-        if (status === "unplayed" && isPlayed) return false;
-        if (county && c.county !== county) return false;
-        if (query && !c.name.toLowerCase().includes(query) && !c.town.toLowerCase().includes(query)) return false;
+      return COURSES.filter(c => {
+        const isPlayed = playedIds.has(c.id);
+        if (region !== "ALL" && c.region !== region) return false;
+        if (county !== "ALL" && c.county !== county) return false;
+        if (status === "PLAYED" && !isPlayed) return false;
+        if (status === "UNPLAYED" && isPlayed) return false;
+        if (q && !(`${c.name} ${c.city} ${c.county}`.toLowerCase().includes(q))) return false;
         return true;
       });
     }
 
-    function renderAll() {
+    function renderCourses() {
       const filtered = getFilteredCourses();
-      const total = NJ_COURSES.length;
-      const playedCount = playedSet.size;
-      const pct = ((playedCount / total) * 100).toFixed(1);
-
-      document.getElementById("stat-played").textContent = playedCount;
-      document.getElementById("stat-remaining").textContent = total - playedCount;
-      document.getElementById("stat-rounds").textContent = rounds.length;
-      document.getElementById("progress-text").textContent = `${playedCount} / ${total} (${pct}%)`;
-      document.getElementById("progress-fill").style.width = `${pct}%`;
-      document.getElementById("visible-count").textContent = filtered.length;
-
-      renderCountyBreakdown();
-
-      // Update list
-      const listEl = document.getElementById("course-list");
+      const listEl = document.getElementById("courseList");
       listEl.innerHTML = "";
+      markerLayer.clearLayers();
+
+      const bounds = [];
+
       filtered.forEach(c => {
-        const isPlayed = playedSet.has(c.id);
-        const row = document.createElement("div");
-        row.className = "course-item" + (isPlayed ? " played" : "");
-        row.innerHTML = `
-          <div class="course-left">
-            <input type="checkbox" ${isPlayed ? "checked" : ""} onchange="togglePlayed(${c.id})" />
+        const isPlayed = playedIds.has(c.id);
+        const marker = L.marker([c.lat, c.lng], { icon: makeIcon(isPlayed) });
+        marker.bindPopup(`<strong>${c.name}</strong><br>${c.city}, ${c.county} County<br><em>${isPlayed ? "Played" : "Not played yet"}</em>`);
+        marker.addTo(markerLayer);
+        bounds.push([c.lat, c.lng]);
+
+        const card = document.createElement("div");
+        card.className = "course-card" + (isPlayed ? " played" : "");
+        const mapsQuery = encodeURIComponent(`${c.name} ${c.city} NJ`);
+        card.innerHTML = `
+          <div>
+            <div class="course-title">${c.name}</div>
+            <div class="course-meta">${c.city} &bull; ${c.county} County</div>
             <div>
-              <div class="course-name">${c.name}</div>
-              <div class="course-meta">${c.town} &bull; ${c.county} County &bull; ${c.type}</div>
+              <span class="badge badge-region">${c.region}</span>
+              <span class="badge badge-holes">${c.holes} Holes</span>
+              ${isPlayed ? '<span class="badge badge-played">Played</span>' : ""}
             </div>
           </div>
-          <span class="badge ${isPlayed ? "badge-played" : "badge-unplayed"}">
-            ${isPlayed ? "Played" : "To Play"}
-          </span>
+          <div class="card-actions">
+            <button class="btn ${isPlayed ? "btn-played" : ""}" data-toggle="${c.id}">
+              ${isPlayed ? "Played ✓" : "Mark Played"}
+            </button>
+            <a class="btn" href="https://www.google.com/maps/search/?api=1&query=${mapsQuery}" target="_blank" rel="noopener">Directions</a>
+          </div>
         `;
-        listEl.appendChild(row);
+        listEl.appendChild(card);
       });
 
-      // Update markers
-      markersLayer.clearLayers();
-      filtered.forEach(c => {
-        const isPlayed = playedSet.has(c.id);
-        const marker = L.circleMarker([c.lat, c.lng], {
-          radius: 7,
-          fillColor: isPlayed ? "#1b5e20" : "#f57c00",
-          color: "#ffffff",
-          weight: 2,
-          opacity: 1,
-          fillOpacity: 0.9
-        });
-        marker.bindPopup(`
-          <strong>${c.name}</strong><br/>
-          ${c.town}, ${c.county} County<br/>
-          <em>${c.type}</em><br/><br/>
-          <button onclick="togglePlayed(${c.id})" style="padding:4px 8px;font-size:12px;">
-            ${isPlayed ? "Mark Unplayed" : "Mark as Played"}
-          </button>
-        `);
-        markersLayer.addLayer(marker);
-      });
-
-      renderRounds();
+      if (bounds.length > 0 && bounds.length < COURSES.length) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 12 });
+      } else if (bounds.length === COURSES.length) {
+        map.setView([40.15, -74.65], 8);
+      }
     }
 
-    function addRound(e) {
-      e.preventDefault();
-      const courseId = Number(document.getElementById("round-course").value);
-      const date = document.getElementById("round-date").value;
-      const score = Number(document.getElementById("round-score").value);
-      const tees = document.getElementById("round-tees").value;
-      const yardage = Number(document.getElementById("round-yardage").value) || null;
-      const rating = Number(document.getElementById("round-rating").value) || 70.5;
-      const slope = Number(document.getElementById("round-slope").value) || 120;
-
-      const diff = Number((((score - rating) * 113) / slope).toFixed(1));
-      rounds.unshift({ id: Date.now(), courseId, date, score, tees, yardage, rating, slope, diff });
-      playedSet.add(courseId);
+    document.getElementById("courseList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-toggle]");
+      if (!btn) return;
+      const id = Number(btn.getAttribute("data-toggle"));
+      if (playedIds.has(id)) playedIds.delete(id);
+      else playedIds.add(id);
       savePlayed();
-      saveRounds();
-      e.target.reset();
-      document.getElementById("round-date").valueAsDate = new Date();
-      renderAll();
-    }
-
-    function deleteRound(id) {
-      rounds = rounds.filter(r => r.id !== id);
-      saveRounds();
-      renderAll();
-    }
+      updateStatsAndProgress();
+      renderCourses();
+    });
 
     function renderRounds() {
-      const list = document.getElementById("round-list");
-      list.innerHTML = "";
-      if (rounds.length === 0) {
-        list.innerHTML = `<p style="color:var(--muted); font-size:0.85rem;">No rounds logged yet.</p>`;
-        document.getElementById("stat-hcp").textContent = "--";
-        return;
+      const tbody = document.getElementById("roundsBody");
+      tbody.innerHTML = "";
+      const sorted = [...rounds].sort((a, b) => b.date.localeCompare(a.date));
+      sorted.forEach(r => {
+        const c = COURSES.find(x => x.id === Number(r.courseId));
+        const tr = document.createElement("tr");
+        const teeInfo = r.yards ? `${r.tees || "White"} (${Number(r.yards).toLocaleString()} yds)` : (r.tees || "White");
+        tr.innerHTML = `
+          <td>${r.date}</td>
+          <td><strong>${c ? c.name : "Unknown Course"}</strong></td>
+          <td><strong>${r.score}</strong></td>
+          <td>${teeInfo}</td>
+          <td>${r.diff !== null ? r.diff.toFixed(1) : "—"}</td>
+          <td>${r.notes || ""}</td>
+          <td><button class="btn" data-del-round="${r.id}">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById("roundForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const courseId = Number(document.getElementById("roundCourse").value);
+      const date = document.getElementById("roundDate").value;
+      const score = Number(document.getElementById("roundScore").value);
+      const tees = document.getElementById("roundTees").value;
+      const yardsVal = document.getElementById("roundYards").value;
+      const ratingVal = document.getElementById("roundRating").value;
+      const slopeVal = document.getElementById("roundSlope").value;
+      const notes = document.getElementById("roundNotes").value.trim();
+
+      let diff = null;
+      if (ratingVal && slopeVal) {
+        diff = ((score - Number(ratingVal)) * 113) / Number(slopeVal);
       }
 
-      const sortedDiffs = [...rounds].map(r => r.diff).sort((a, b) => a - b);
-      const countToUse = Math.min(8, Math.max(1, Math.ceil(sortedDiffs.length * 0.4)));
-      const bestAvg = sortedDiffs.slice(0, countToUse).reduce((a, b) => a + b, 0) / countToUse;
-      document.getElementById("stat-hcp").textContent = bestAvg.toFixed(1);
-
-      rounds.forEach(r => {
-        const course = NJ_COURSES.find(c => c.id === r.courseId);
-        const extraParts = [];
-        if (r.tees) extraParts.push(r.tees);
-        if (r.yardage) extraParts.push(`${r.yardage.toLocaleString()} yds`);
-        const extraLine = extraParts.length ? ` &bull; ${extraParts.join(" &bull; ")}` : "";
-
-        const row = document.createElement("div");
-        row.className = "round-row";
-        row.innerHTML = `
-          <div>
-            <strong>${course ? course.name : "Course"}</strong> &mdash; Score: <strong>${r.score}</strong> (Diff: ${r.diff})<br/>
-            <span style="color:var(--muted); font-size:0.78rem;">${r.date}${extraLine}</span>
-          </div>
-          <button class="secondary" style="padding:3px 7px; font-size:0.75rem;" onclick="deleteRound(${r.id})">Delete</button>
-        `;
-        list.appendChild(row);
+      rounds.push({
+        id: Date.now(),
+        courseId,
+        date,
+        score,
+        tees,
+        yards: yardsVal ? Number(yardsVal) : null,
+        rating: ratingVal ? Number(ratingVal) : null,
+        slope: slopeVal ? Number(slopeVal) : null,
+        diff,
+        notes
       });
-    }
 
-    function exportCSV() {
-      const rows = [["ID", "Course", "Town", "County", "Type", "Played"]];
-      NJ_COURSES.forEach(c => {
-        rows.push([c.id, `"${c.name}"`, `"${c.town}"`, c.county, `"${c.type}"`, playedSet.has(c.id) ? "Yes" : "No"]);
+      playedIds.add(courseId);
+      savePlayed();
+      saveRounds();
+      updateStatsAndProgress();
+      renderCourses();
+      renderRounds();
+      e.target.reset();
+      document.getElementById("roundDate").valueAsDate = new Date();
+    });
+
+    document.getElementById("roundsBody").addEventListener("click", e => {
+      const btn = e.target.closest("[data-del-round]");
+      if (!btn) return;
+      const id = Number(btn.getAttribute("data-del-round"));
+      rounds = rounds.filter(r => r.id !== id);
+      saveRounds();
+      updateStatsAndProgress();
+      renderRounds();
+    });
+
+    document.getElementById("toggleCountyBtn").addEventListener("click", () => {
+      const grid = document.getElementById("countyGrid");
+      const open = grid.classList.toggle("open");
+      document.getElementById("toggleCountyBtn").textContent = open
+        ? "Hide County Breakdown"
+        : "Show County Breakdown (21)";
+    });
+
+    ["searchInput", "regionFilter", "countyFilter", "statusFilter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", () => {
+        if (id === "countyFilter") {
+          selectedCounty = document.getElementById("countyFilter").value;
+          renderCountyBreakdown();
+        }
+        renderCourses();
       });
-      const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv" });
-      downloadBlob(blob, "nj-public-golf-tracker.csv");
-    }
+    });
 
-    function exportJSON() {
-      const data = { playedIds: [...playedSet], rounds };
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      downloadBlob(blob, "nj-golf-backup.json");
-    }
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "explore") {
+          setTimeout(() => map.invalidateSize(), 100);
+        }
+      });
+    });
 
-    function importJSON(e) {
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const data = JSON.stringify({ playedIds: [...playedIds], rounds }, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "nj-golf-tracker-backup.json";
+      a.click();
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const header = "Date,Course,Score,Tees,Yards,Rating,Slope,Differential,Notes\n";
+      const rows = rounds.map(r => {
+        const c = COURSES.find(x => x.id === Number(r.courseId));
+        return [
+          r.date,
+          `"${(c ? c.name : "").replace(/"/g, '""')}"`,
+          r.score,
+          r.tees || "",
+          r.yards || "",
+          r.rating || "",
+          r.slope || "",
+          r.diff !== null ? r.diff.toFixed(1) : "",
+          `"${(r.notes || "").replace(/"/g, '""')}"`
+        ].join(",");
+      }).join("\n");
+      const blob = new Blob([header + rows], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "nj-golf-rounds.csv";
+      a.click();
+    });
+
+    document.getElementById("importJsonInput").addEventListener("change", e => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
         try {
-          const data = JSON.parse(ev.target.result);
-          if (Array.isArray(data.playedIds)) playedSet = new Set(data.playedIds);
-          if (Array.isArray(data.rounds)) rounds = data.rounds;
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.playedIds)) playedIds = new Set(parsed.playedIds);
+          if (Array.isArray(parsed.rounds)) rounds = parsed.rounds;
           savePlayed();
           saveRounds();
-          renderAll();
+          updateStatsAndProgress();
+          renderCourses();
+          renderRounds();
           alert("Backup restored successfully!");
-        } catch {
-          alert("Invalid backup file.");
+        } catch (err) {
+          alert("Invalid JSON backup file.");
         }
       };
       reader.readAsText(file);
-    }
+    });
 
-    function resetToDefault25() {
-      if (!confirm("Reset checklist back to your initial 25 played courses?")) return;
-      playedSet = new Set(NJ_COURSES.filter(c => c.initialPlayed).map(c => c.id));
-      savePlayed();
-      renderAll();
-    }
-
-    function downloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    initData();
-    initMap();
-    populateFilters();
-    renderAll();
+    loadState();
+    populateDropdowns();
+    updateStatsAndProgress();
+    renderCourses();
+    renderRounds();
   </script>
 </body>
 </html>
