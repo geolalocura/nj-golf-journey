@@ -27,22 +27,60 @@
         color: "#ffffff",
         weight: 2,
         fillOpacity: 0.95
-      }).bindPopup("<strong>" + c.name + "</strong><br>" + c.city).addTo(markerLayer);
+      }).bindPopup("<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (isPlayed ? "Played ✓" : "Not played yet") + "</em>").addTo(markerLayer);
     });
+  }
+
+  function stylePlayedCards() {
+    document.querySelectorAll(".course-card").forEach(function (card) {
+      var btn = card.querySelector("button");
+      if (!btn) return;
+      var id = Number(btn.getAttribute("data-toggle"));
+      if (!id) return;
+      var isPlayed = playedIds.has(id);
+      card.classList.toggle("played", isPlayed);
+      card.style.borderLeft = isPlayed ? "4px solid #16a34a" : "";
+      card.style.backgroundColor = isPlayed ? "#f0fdf4" : "";
+      btn.textContent = isPlayed ? "Played ✓" : "Mark Played";
+      btn.style.backgroundColor = isPlayed ? "#16a34a" : "";
+      btn.style.color = isPlayed ? "#ffffff" : "";
+      btn.style.borderColor = isPlayed ? "#16a34a" : "";
+    });
+  }
+
+  function refreshAll() {
+    if (typeof renderCourses === "function") renderCourses();
+    stylePlayedCards();
+    drawAllPins();
+  }
+
+  var cl = document.getElementById("courseList");
+  if (cl) {
+    cl.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn) return;
+      var id = Number(btn.getAttribute("data-toggle"));
+      if (!id) return;
+      e.stopImmediatePropagation();
+
+      if (playedIds.has(id)) playedIds.delete(id);
+      else playedIds.add(id);
+
+      if (typeof savePlayed === "function") savePlayed();
+      if (typeof updateStatsAndProgress === "function") updateStatsAndProgress();
+      refreshAll();
+    }, true);
   }
 
   setTimeout(function () {
     map.invalidateSize();
-    if (typeof renderCourses === "function") renderCourses();
-    drawAllPins();
+    refreshAll();
   }, 250);
 
   new Array("statusFilter", "regionFilter", "countyFilter").forEach(function (id) {
     var el = document.getElementById(id);
-    if (el) el.addEventListener("change", function () { setTimeout(drawAllPins, 30); });
+    if (el) el.addEventListener("change", function () { setTimeout(refreshAll, 30); });
   });
   var si = document.getElementById("searchInput");
-  if (si) si.addEventListener("input", function () { setTimeout(drawAllPins, 30); });
-  var cl = document.getElementById("courseList");
-  if (cl) cl.addEventListener("click", function () { setTimeout(drawAllPins, 50); });
+  if (si) si.addEventListener("input", function () { setTimeout(refreshAll, 30); });
 })();
