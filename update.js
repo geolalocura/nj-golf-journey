@@ -40,15 +40,14 @@
     }
     if (!host) return;
 
-    var latestRounds = rounds;
+    var latest = rounds;
     try {
       var sr = JSON.parse(localStorage.getItem(KEY_ROUNDS) || "null");
-      if (Array.isArray(sr)) latestRounds = sr;
+      if (Array.isArray(sr)) latest = sr;
     } catch (e) {}
 
     host.innerHTML = '<div style="font-weight:700;font-size:0.95rem;margin-bottom:0.35rem;">Handicap Index Improvement Trend</div>';
-    var valid = latestRounds.filter(function (r) { return r.diff !== null && !isNaN(r.diff); }).slice().reverse();
-
+    var valid = latest.filter(function (r) { return r.diff !== null && !isNaN(r.diff); }).slice().reverse();
     if (!valid.length) {
       host.innerHTML += '<div style="font-size:0.82rem;color:#64748b;">Log rounds to plot your USGA Handicap Index trend line.</div>';
       return;
@@ -65,9 +64,7 @@
 
     var W = 560, H = 150, P = 28;
     var vals = pts.map(function (p) { return p.val; });
-    var min = Math.min.apply(null, vals) - 1;
-    var max = Math.max.apply(null, vals) + 1;
-
+    var min = Math.min.apply(null, vals) - 1, max = Math.max.apply(null, vals) + 1;
     var svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.style.cssText = "width:100%;max-height:165px;display:block;";
@@ -89,30 +86,13 @@
 
     coords.forEach(function (c) {
       var dot = document.createElementNS(SVG_NS, "circle");
-      dot.setAttribute("cx", c.x);
-      dot.setAttribute("cy", c.y);
-      dot.setAttribute("r", "4.5");
-      dot.setAttribute("fill", "#16a34a");
-
+      dot.setAttribute("cx", c.x); dot.setAttribute("cy", c.y); dot.setAttribute("r", "4.5"); dot.setAttribute("fill", "#16a34a");
       var tVal = document.createElementNS(SVG_NS, "text");
-      tVal.setAttribute("x", c.x);
-      tVal.setAttribute("y", c.y - 8);
-      tVal.setAttribute("text-anchor", "middle");
-      tVal.setAttribute("font-size", "10");
-      tVal.setAttribute("font-weight", "700");
-      tVal.textContent = c.p.val;
-
+      tVal.setAttribute("x", c.x); tVal.setAttribute("y", c.y - 8); tVal.setAttribute("text-anchor", "middle"); tVal.setAttribute("font-size", "10"); tVal.setAttribute("font-weight", "700"); tVal.textContent = c.p.val;
       var tLbl = document.createElementNS(SVG_NS, "text");
-      tLbl.setAttribute("x", c.x);
-      tLbl.setAttribute("y", H - 6);
-      tLbl.setAttribute("text-anchor", "middle");
-      tLbl.setAttribute("font-size", "9");
-      tLbl.setAttribute("fill", "#64748b");
-      tLbl.textContent = c.p.label;
-
+      tLbl.setAttribute("x", c.x); tLbl.setAttribute("y", H - 6); tLbl.setAttribute("text-anchor", "middle"); tLbl.setAttribute("font-size", "9"); tLbl.setAttribute("fill", "#64748b"); tLbl.textContent = c.p.label;
       svg.append(dot, tVal, tLbl);
     });
-
     host.appendChild(svg);
   }
 
@@ -121,40 +101,28 @@
     if (!grid) return;
     var cf = document.getElementById("countyFilter");
     var activeCounty = cf ? cf.value : "ALL";
-
     var mapCounties = {};
     COURSES.forEach(function (c) {
       if (!mapCounties[c.county]) mapCounties[c.county] = { total: 0, done: 0 };
       mapCounties[c.county].total++;
       if (playedIds.has(c.id)) mapCounties[c.county].done++;
     });
-
     grid.innerHTML = "";
     Object.keys(mapCounties).sort().forEach(function (ct) {
       var info = mapCounties[ct];
       var pct = Math.round((info.done / info.total) * 100);
       var item = document.createElement("div");
       item.className = "county-item" + (activeCounty === ct ? " active" : "");
-      item.innerHTML =
-        '<div class="county-item-top"><span>' + ct + '</span><span>' + info.done + '/' + info.total + ' (' + pct + '%)</span></div>' +
-        '<div class="county-mini-bar"><div class="county-mini-fill" style="width:' + pct + '%"></div></div>';
-      item.onclick = function () {
-        if (cf) cf.value = (cf.value === ct) ? "ALL" : ct;
-        refreshAll();
-      };
+      item.innerHTML = '<div class="county-item-top"><span>' + ct + '</span><span>' + info.done + '/' + info.total + ' (' + pct + '%)</span></div><div class="county-mini-bar"><div class="county-mini-fill" style="width:' + pct + '%"></div></div>';
+      item.onclick = function () { if (cf) cf.value = (cf.value === ct) ? "ALL" : ct; refreshAll(); };
       grid.appendChild(item);
     });
   }
 
   function updateHeaderStats() {
-    var total = COURSES.length;
-    var count = playedIds.size;
-    var pct = Math.round((count / total) * 100);
-    var sp = document.getElementById("statPlayed");
-    var sr = document.getElementById("statRemaining");
-    var spc = document.getElementById("statPct");
-    var pl = document.getElementById("progressLabel");
-    var pf = document.getElementById("progressFill");
+    var total = COURSES.length, count = playedIds.size, pct = Math.round((count / total) * 100);
+    var sp = document.getElementById("statPlayed"), sr = document.getElementById("statRemaining"), spc = document.getElementById("statPct");
+    var pl = document.getElementById("progressLabel"), pf = document.getElementById("progressFill");
     if (sp) sp.textContent = count + " / " + total;
     if (sr) sr.textContent = (total - count) + " remaining";
     if (spc) spc.textContent = pct + "%";
@@ -166,15 +134,8 @@
 
   function drawAllPins() {
     markerLayer.clearLayers();
-    var sf = document.getElementById("statusFilter");
-    var rf = document.getElementById("regionFilter");
-    var cf = document.getElementById("countyFilter");
-    var si = document.getElementById("searchInput");
-    var status = sf ? sf.value : "ALL";
-    var region = rf ? rf.value : "ALL";
-    var county = cf ? cf.value : "ALL";
-    var q = si ? si.value.trim().toLowerCase() : "";
-
+    var sf = document.getElementById("statusFilter"), rf = document.getElementById("regionFilter"), cf = document.getElementById("countyFilter"), si = document.getElementById("searchInput");
+    var status = sf ? sf.value : "ALL", region = rf ? rf.value : "ALL", county = cf ? cf.value : "ALL", q = si ? si.value.trim().toLowerCase() : "";
     COURSES.forEach(function (c) {
       var isPlayed = playedIds.has(c.id);
       if (region !== "ALL" && c.region !== region) return;
@@ -183,23 +144,13 @@
       if (status === "UNPLAYED" && isPlayed) return;
       if (q && (c.name + " " + c.city + " " + c.county).toLowerCase().indexOf(q) === -1) return;
       if (!c.lat || !c.lng) return;
-
       var pop = document.createElement("div");
       pop.innerHTML = "<strong>" + c.name + "</strong><br>" + c.city + "<br><em>" + (isPlayed ? "Played ✓" : "Not played yet") + "</em><br>";
       var lnk = document.createElement("a");
-      lnk.href = "#";
-      lnk.textContent = "View Scorecard ->";
-      lnk.style.cssText = "display:inline-block;margin-top:5px;color:#15803d;font-weight:700;text-decoration:none;";
+      lnk.href = "#"; lnk.textContent = "View Scorecard ->"; lnk.style.cssText = "display:inline-block;margin-top:5px;color:#15803d;font-weight:700;text-decoration:none;";
       lnk.onclick = function (e) { e.preventDefault(); window.jumpToCard(c.id); };
       pop.appendChild(lnk);
-
-      L.circleMarker(L.latLng(c.lat, c.lng), {
-        radius: 7,
-        fillColor: isPlayed ? "#16a34a" : "#94a3b8",
-        color: "#ffffff",
-        weight: 2,
-        fillOpacity: 0.95
-      }).bindPopup(pop).addTo(markerLayer);
+      L.circleMarker(L.latLng(c.lat, c.lng), { radius: 7, fillColor: isPlayed ? "#16a34a" : "#94a3b8", color: "#ffffff", weight: 2, fillOpacity: 0.95 }).bindPopup(pop).addTo(markerLayer);
     });
   }
 
@@ -207,10 +158,7 @@
     if (typeof renderCourses === "function") renderCourses();
     var listEl = document.getElementById("courseList");
     if (!listEl) return;
-
-    var cards = Array.from(listEl.querySelectorAll(".course-card"));
-    var items = [];
-
+    var cards = Array.from(listEl.querySelectorAll(".course-card")), items = [];
     cards.forEach(function (card) {
       var titleEl = card.querySelector(".course-title");
       var oldBtn = card.querySelector("button[data-toggle]") || card.querySelector("button");
@@ -218,36 +166,32 @@
       var id = Number(oldBtn.getAttribute("data-toggle"));
       var course = COURSES.find(function (c) { return c.id === id || (titleEl && c.name === titleEl.textContent.trim()); });
       if (!course) return;
-
       var isPlayed = playedIds.has(course.id);
       card.dataset.cid = course.id;
       card.classList.toggle("played", isPlayed);
       card.style.borderLeft = isPlayed ? "4px solid #16a34a" : "";
       card.style.backgroundColor = isPlayed ? "#f0fdf4" : "";
-
       var btn = oldBtn.cloneNode(true);
       btn.textContent = isPlayed ? "Played ✓" : "Mark Played";
       btn.style.backgroundColor = isPlayed ? "#16a34a" : "";
       btn.style.color = isPlayed ? "#ffffff" : "";
       btn.style.borderColor = isPlayed ? "#16a34a" : "";
       btn.onclick = function (e) {
-        e.preventDefault();
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         if (playedIds.has(course.id)) playedIds.delete(course.id);
         else playedIds.add(course.id);
-        saveState();
-        refreshAll();
+        saveState(); refreshAll();
       };
       oldBtn.parentNode.replaceChild(btn, oldBtn);
       items.push({ card: card, course: course, isPlayed: isPlayed });
     });
-
-    items.sort(function (a, b) {
-      return (b.isPlayed ? 1 : 0) - (a.isPlayed ? 1 : 0) || a.course.name.localeCompare(b.course.name);
-    });
+    items.sort(function (a, b) { return (b.isPlayed ? 1 : 0) - (a.isPlayed ? 1 : 0) || a.course.name.localeCompare(b.course.name); });
     items.forEach(function (x) { listEl.appendChild(x.card); });
-
-    updateHeaderStats();
-    drawAllPins();
+    updateHeaderStats(); drawAllPins();
   }
 
+  var countyBtn = Array.from(document.querySelectorAll("button")).find(function (b) { return /county breakdown/i.test(b.textContent); });
+  var countyGrid = document.getElementById("countyGrid");
+  if (countyBtn && countyGrid) {
+    countyBtn.onclick = function (e) {
+      e.preventDefault(); buildCountyBreakdown();
