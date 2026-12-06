@@ -389,6 +389,7 @@
       <button class="tab-btn" data-tab="explore">Courses</button>
       <button class="tab-btn" data-tab="rounds">Rounds</button>
       <button class="tab-btn" data-tab="performance">Performance</button>
+      <button class="tab-btn" data-tab="achievements">Achievements</button>
       <button class="tab-btn" data-tab="backup">Backup & Export</button>
     </div>
 
@@ -554,6 +555,19 @@
         <h3 class="nj-analytics-heading">Personal records & milestones</h3>
         <div id="njRecordsPanel" class="nj-records-grid"></div>
         <p id="njPerformanceFootnote" class="performance-note"></p>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-achievements">
+      <div class="form-card nj-achievements-wrap">
+        <h3 style="font-size:1.08rem;color:var(--primary);">Achievements & Milestones</h3>
+        <p class="performance-note">Celebrate your New Jersey golf journey. Achievements unlock automatically from your played-course list and saved round history.</p>
+        <div id="njAchievementProgress" class="nj-achievement-progress"></div>
+        <h3 class="nj-analytics-heading">Course completion milestones</h3>
+        <div id="njCourseMilestones" class="nj-achievement-grid"></div>
+        <h3 class="nj-analytics-heading">On-course accomplishments</h3>
+        <div id="njRoundAchievements" class="nj-achievement-grid"></div>
+        <p class="performance-note">Achievements are calculated from the data currently saved in this browser. Test entries can be cleared or replaced whenever you're ready.</p>
       </div>
     </div>
 
@@ -1965,6 +1979,71 @@ window.addEventListener('DOMContentLoaded', function () {
   document.addEventListener("click",function(e){if(e.target.closest('.tab-btn[data-tab="explore"]'))setTimeout(decorateCards,80);});
   setTimeout(decorateCards,350);
   window.openNJCourseProfile=openProfile;
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var style=document.createElement("style");
+  style.textContent=`
+    .nj-achievement-progress{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:15px;margin:12px 0 20px}
+    .nj-achievement-progress-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:800;color:#14532d;margin-bottom:8px}
+    .nj-achievement-track{height:10px;background:#dcfce7;border-radius:99px;overflow:hidden}.nj-achievement-fill{height:100%;background:#16a34a;border-radius:99px;transition:width .25s}
+    .nj-achievement-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:11px;margin:10px 0 20px}
+    .nj-achievement{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e2e8f0;border-radius:13px;padding:13px;min-height:94px}
+    .nj-achievement.unlocked{border-color:#86efac;background:#f7fef8}.nj-achievement-icon{width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:#f1f5f9;display:grid;place-items:center;font-size:22px;filter:grayscale(1);opacity:.65}
+    .nj-achievement.unlocked .nj-achievement-icon{background:#dcfce7;filter:none;opacity:1}.nj-achievement strong{display:block;color:#14532d;font-size:.9rem}.nj-achievement p{margin:4px 0 0;color:#64748b;font-size:.78rem;line-height:1.4}
+    .nj-achievement-status{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8;margin-top:6px}.nj-achievement.unlocked .nj-achievement-status{color:#15803d}
+    @media(max-width:600px){.nj-achievement-grid{grid-template-columns:1fr}}
+  `;document.head.appendChild(style);
+  function courseList(){return typeof COURSES!=="undefined"?COURSES:[];}
+  function roundList(){return typeof rounds!=="undefined"&&Array.isArray(rounds)?rounds:[];}
+  function playedSet(){return typeof playedIds!=="undefined"?playedIds:new Set();}
+  function hcount(r){return /(^|\b)9\s*holes?/i.test(String(r.holes||"18 Holes"))?9:18;}
+  function courseFor(r){return courseList().find(function(c){return Number(c.id)===Number(r.courseId);});}
+  function achievement(icon,title,desc,unlocked,progress){return '<article class="nj-achievement '+(unlocked?'unlocked':'')+'"><div class="nj-achievement-icon">'+icon+'</div><div><strong>'+title+'</strong><p>'+desc+'</p>'+(progress?'<p>'+progress+'</p>':'')+'<div class="nj-achievement-status">'+(unlocked?'Unlocked':'Not yet unlocked')+'</div></div></article>';}
+  function render(){
+    var played=playedSet(),rs=roundList().filter(function(r){return Number(r.score)>0;});
+    var count=played.size,total=courseList().length||142,pct=Math.min(100,Math.round(count/total*100));
+    var prog=document.getElementById('njAchievementProgress'),cm=document.getElementById('njCourseMilestones'),ra=document.getElementById('njRoundAchievements');
+    if(!prog||!cm||!ra)return;
+    prog.innerHTML='<div class="nj-achievement-progress-top"><span>Garden State course quest</span><span>'+count+' / '+total+' courses · '+pct+'%</span></div><div class="nj-achievement-track"><div class="nj-achievement-fill" style="width:'+pct+'%"></div></div>';
+    var milestones=[5,10,25,50,75,100,total];
+    var unique=Array.from(new Set(milestones)).sort(function(a,b){return a-b;});
+    cm.innerHTML=unique.map(function(n){return achievement('🏆',n===total?'Garden State Finisher':n+' Courses Played','Mark '+n+' New Jersey courses as played.',count>=n,Math.min(count,n)+' / '+n+' courses');}).join('');
+    var uniqueRoundCourses=new Set(rs.map(function(r){return Number(r.courseId);}));
+    var courseCounts={};rs.forEach(function(r){var id=Number(r.courseId);courseCounts[id]=(courseCounts[id]||0)+1;});
+    var maxVisits=Object.keys(courseCounts).length?Math.max.apply(null,Object.values(courseCounts)):0;
+    var mostPlayedId=Object.keys(courseCounts).find(function(id){return courseCounts[id]===maxVisits;});
+    var lowest9=rs.filter(function(r){return hcount(r)===9;}).sort(function(a,b){return Number(a.score)-Number(b.score);})[0];
+    var lowest18=rs.filter(function(r){return hcount(r)===18;}).sort(function(a,b){return Number(a.score)-Number(b.score);})[0];
+    var withPar=rs.filter(function(r){return Number(r.par)>0;});
+    var bestVs=withPar.slice().sort(function(a,b){return (Number(a.score)-Number(a.par))-(Number(b.score)-Number(b.par));})[0];
+    var sorted=rs.slice().sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''));});
+    var firstNew=sorted.length>0;
+    var courseForBest=function(r){var c=courseFor(r);return c?c.name:'Recorded course';};
+    var items=[
+      achievement('⛳','First round logged','Save your first round in the tracker.',rs.length>=1),
+      achievement('🗺️','Course explorer','Log a round at 5 different courses.',uniqueRoundCourses.size>=5,uniqueRoundCourses.size+' / 5 courses'),
+      achievement('🔁','Regular visitor','Log 5 rounds at the same course.',maxVisits>=5,maxVisits+' / 5 visits at your most-played course'),
+      achievement('📍','Frequent fairways','Log 10 rounds at the same course.',maxVisits>=10,maxVisits+' / 10 visits at your most-played course'),
+      achievement('🥇','9-hole personal best','Record a 9-hole round.',!!lowest9,lowest9?lowest9.score+' strokes · '+courseForBest(lowest9):'No 9-hole rounds yet'),
+      achievement('🏅','18-hole personal best','Record an 18-hole round.',!!lowest18,lowest18?lowest18.score+' strokes · '+courseForBest(lowest18):'No 18-hole rounds yet'),
+      achievement('🎯','Under par','Record a round below its saved par.',!!bestVs&&(Number(bestVs.score)-Number(bestVs.par)<0),bestVs?'Best recorded: '+(Number(bestVs.score)-Number(bestVs.par)>0?'+':'')+(Number(bestVs.score)-Number(bestVs.par))+' vs par':'Rounds with par are needed'),
+      achievement('📚','Ten rounds strong','Log 10 total rounds.',rs.length>=10,rs.length+' / 10 rounds'),
+      achievement('💯','Twenty-five rounds','Log 25 total rounds.',rs.length>=25,rs.length+' / 25 rounds')
+    ];
+    ra.innerHTML=items.join('');
+  }
+  var oldRender=window.renderRounds;
+  if(typeof oldRender==='function')window.renderRounds=function(){oldRender.apply(this,arguments);render();};
+  var form=document.getElementById('roundForm');if(form)form.addEventListener('submit',function(){setTimeout(render,0);});
+  var list=document.getElementById('courseList');if(list)list.addEventListener('click',function(){setTimeout(render,0);});
+  var body=document.getElementById('roundsBody');if(body)body.addEventListener('click',function(){setTimeout(render,0);});
+  var imp=document.getElementById('importJsonInput');if(imp)imp.addEventListener('change',function(){setTimeout(render,120);});
+  document.addEventListener('click',function(e){if(e.target.closest('.tab-btn[data-tab="achievements"]'))setTimeout(render,0);});
+  window.renderNJAchievements=render;render();
 })();
 </script>
 
