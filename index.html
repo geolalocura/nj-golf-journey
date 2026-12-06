@@ -1820,5 +1820,132 @@ window.addEventListener('DOMContentLoaded', function () {
 })();
 </script>
 
+<script>
+(function () {
+  "use strict";
+  var style = document.createElement("style");
+  style.textContent = `
+    .nj-course-profile-btn{background:#fff;border-color:#bbf7d0;color:#14532d;font-weight:700}
+    .nj-profile-overlay{position:fixed;inset:0;background:rgba(15,23,42,.62);z-index:10000;display:none;align-items:center;justify-content:center;padding:18px}
+    .nj-profile-modal{background:#f8fafc;border-radius:18px;width:min(920px,100%);max-height:92vh;overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.3)}
+    .nj-profile-head{background:linear-gradient(120deg,#052e16,#166534);color:white;padding:22px 24px;position:relative}
+    .nj-profile-head h2{margin:0 42px 5px 0;font-size:1.4rem}.nj-profile-head p{margin:0;color:#dcfce7}
+    .nj-profile-close{position:absolute;right:16px;top:14px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:white;border-radius:9px;padding:7px 11px;cursor:pointer;font-size:1rem}
+    .nj-profile-body{padding:20px 22px 24px}.nj-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:18px}
+    .nj-profile-stat{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:13px}.nj-profile-stat small{display:block;color:#64748b;text-transform:uppercase;font-size:.68rem;font-weight:800;letter-spacing:.04em}.nj-profile-stat strong{display:block;color:#14532d;font-size:1.4rem;margin-top:3px}.nj-profile-stat span{font-size:.75rem;color:#64748b}
+    .nj-profile-section{background:white;border:1px solid #e2e8f0;border-radius:12px;padding:15px;margin-top:13px}.nj-profile-section h3{margin:0 0 10px;color:#14532d;font-size:1rem}
+    .nj-profile-formats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.nj-profile-format{border:1px solid #e2e8f0;border-radius:10px;padding:12px}.nj-profile-format h4{margin:0 0 8px;color:#334155}.nj-profile-format p{margin:4px 0;color:#475569;font-size:.85rem}
+    .nj-profile-table-wrap{overflow-x:auto}.nj-profile-table{width:100%;border-collapse:collapse;font-size:.83rem}.nj-profile-table th,.nj-profile-table td{padding:9px 8px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap}.nj-profile-table th{color:#64748b;background:#f8fafc}
+    .nj-profile-muted{color:#64748b;font-size:.86rem}.nj-profile-good{color:#15803d;font-weight:700}.nj-profile-up{color:#b45309;font-weight:700}
+    @media(max-width:600px){.nj-profile-overlay{padding:8px}.nj-profile-body{padding:14px}.nj-profile-head{padding:18px}.nj-profile-head h2{font-size:1.15rem}}
+  `;
+  document.head.appendChild(style);
+
+  var overlay = document.createElement("div");
+  overlay.className = "nj-profile-overlay";
+  overlay.id = "njCourseProfileOverlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-labelledby", "njCourseProfileTitle");
+  overlay.innerHTML = '<div class="nj-profile-modal"><div class="nj-profile-head"><button class="nj-profile-close" type="button" aria-label="Close course profile">✕</button><h2 id="njCourseProfileTitle">Course Profile</h2><p id="njCourseProfileLocation"></p></div><div class="nj-profile-body" id="njCourseProfileBody"></div></div>';
+  document.body.appendChild(overlay);
+
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  function fmt(v, d) { return Number.isFinite(v) ? v.toFixed(d == null ? 1 : d) : "—"; }
+  function holeCount(r) { return /(^|\b)9\s*holes?/i.test(String(r.holes || "18 Holes")) ? 9 : 18; }
+  function allRounds(course) {
+    var list = (typeof rounds !== "undefined" && Array.isArray(rounds)) ? rounds : [];
+    return list.filter(function(r) {
+      var idMatch = Number(r.courseId) === Number(course.id);
+      var nameMatch = String(r.courseName || r.course || "").toLowerCase() === String(course.name).toLowerCase();
+      return (idMatch || nameMatch) && Number(r.score) > 0;
+    }).slice().sort(function(a,b){return String(a.date||"").localeCompare(String(b.date||""));});
+  }
+  function average(list, fn) { var vals=list.map(fn).filter(Number.isFinite); return vals.length ? vals.reduce(function(a,b){return a+b;},0)/vals.length : null; }
+  function stat(label, value, sub) { return '<div class="nj-profile-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><span>'+esc(sub||"")+'</span></div>'; }
+  function openProfile(courseId) {
+    var course = (typeof COURSES !== "undefined" ? COURSES : []).find(function(c){return Number(c.id)===Number(courseId);});
+    if (!course) return;
+    var rs = allRounds(course);
+    var recent = rs.slice().reverse();
+    var rounds18 = rs.filter(function(r){return holeCount(r)===18;});
+    var rounds9 = rs.filter(function(r){return holeCount(r)===9;});
+    var avg18 = average(rounds18,function(r){return Number(r.score);});
+    var avg9 = average(rounds9,function(r){return Number(r.score);});
+    var best18 = rounds18.length ? Math.min.apply(null,rounds18.map(function(r){return Number(r.score);})) : null;
+    var best9 = rounds9.length ? Math.min.apply(null,rounds9.map(function(r){return Number(r.score);})) : null;
+    var last = recent[0] || null;
+    var prev = last ? recent.slice(1).find(function(r){return holeCount(r)===holeCount(last);}) || null : null;
+    var delta = last && prev ? Number(last.score)-Number(prev.score) : null;
+    var deltaPar = last && prev && Number(last.par)>0 && Number(prev.par)>0 ? (Number(last.score)-Number(last.par))-(Number(prev.score)-Number(prev.par)) : null;
+    var lastText = last ? esc(last.date || "Date not recorded") + " · " + esc(last.score) + " strokes" : "No rounds logged";
+    var changeText = delta == null ? "Need at least two rounds" : (delta < 0 ? Math.abs(delta)+" strokes lower" : delta > 0 ? delta+" strokes higher" : "Same score") + (deltaPar == null ? "" : " · " + (deltaPar > 0 ? "+" : "") + deltaPar + " vs par");
+    var changeClass = delta == null || delta === 0 ? "" : delta < 0 ? "nj-profile-good" : "nj-profile-up";
+    var body = document.getElementById("njCourseProfileBody");
+    document.getElementById("njCourseProfileTitle").textContent = course.name;
+    document.getElementById("njCourseProfileLocation").textContent = course.city + " · " + course.county + " County · " + course.holes + " listed holes";
+    var html = '<div class="nj-profile-grid">' +
+      stat("Rounds played",String(rs.length),rs.length ? "Recorded at this course" : "No scorecards logged yet") +
+      stat("18-hole avg score",fmt(avg18),rounds18.length+" recorded rounds") +
+      stat("9-hole avg score",fmt(avg9),rounds9.length+" recorded rounds") +
+      stat("Best 18-hole score",best18 == null ? "—" : String(best18),"18-hole rounds only") +
+      stat("Best 9-hole score",best9 == null ? "—" : String(best9),"9-hole rounds only") +
+      stat("Last visit",last ? (last.date || "—") : "—",last ? "Most recent round" : "No visit recorded") +
+      stat("Previous same-format change",delta == null ? "—" : (delta>0?"+":"")+delta,changeText) + '</div>';
+    html += '<div class="nj-profile-section"><h3>Scoring by round format</h3><div class="nj-profile-formats">';
+    [18,9].forEach(function(n){
+      var subset=rs.filter(function(r){return holeCount(r)===n;});
+      var subPar=subset.filter(function(r){return Number(r.par)>0;});
+      var subAvg=average(subset,function(r){return Number(r.score);});
+      var subBest=subset.length?Math.min.apply(null,subset.map(function(r){return Number(r.score);})):null;
+      var subAvgPar=average(subPar,function(r){return Number(r.score)-Number(r.par);});
+      html += '<div class="nj-profile-format"><h4>'+n+'-hole rounds</h4><p><b>Rounds:</b> '+subset.length+'</p><p><b>Average score:</b> '+fmt(subAvg)+'</p><p><b>Average vs par:</b> '+(subAvgPar==null?'—':(subAvgPar>0?'+':'')+fmt(subAvgPar))+'</p><p><b>Best score:</b> '+(subBest==null?'—':subBest)+'</p></div>';
+    });
+    html += '</div></div>';
+    html += '<div class="nj-profile-section"><h3>Previous visit comparison</h3><p class="'+changeClass+'">'+esc(changeText)+'</p><p class="nj-profile-muted">Latest: '+lastText+(prev ? ' · Previous: '+esc(prev.date||"Date not recorded")+' · '+esc(prev.score)+' strokes' : '')+'</p><p class="nj-profile-muted">A negative change means fewer strokes on your latest visit. This comparison uses the previous round at this course with the same hole count. Relative-to-par change is shown only when both rounds have a saved par.</p></div>';
+    html += '<div class="nj-profile-section"><h3>Recent rounds</h3>';
+    if (!recent.length) html += '<p class="nj-profile-muted">No rounds recorded for this course yet. Log a round from this course card or from the Rounds tab to start your profile.</p>';
+    else {
+      html += '<div class="nj-profile-table-wrap"><table class="nj-profile-table"><thead><tr><th>Date</th><th>Holes</th><th>Score</th><th>Vs par</th><th>Tees</th><th>Notes</th></tr></thead><tbody>';
+      recent.slice(0,8).forEach(function(r){var vp=Number(r.par)>0?Number(r.score)-Number(r.par):null; html += '<tr><td>'+esc(r.date||"—")+'</td><td>'+holeCount(r)+'</td><td><b>'+esc(r.score)+'</b></td><td>'+(vp==null?'—':(vp>0?'+':'')+vp)+'</td><td>'+esc(r.tees||"—")+'</td><td>'+esc(r.notes||r.weather||"—")+'</td></tr>';});
+      html += '</tbody></table></div>';
+    }
+    html += '</div>';
+    body.innerHTML=html;
+    overlay.style.display="flex";
+    document.body.style.overflow="hidden";
+    overlay.querySelector(".nj-profile-close").focus();
+  }
+  function closeProfile(){overlay.style.display="none";document.body.style.overflow="";}
+  overlay.querySelector(".nj-profile-close").addEventListener("click",closeProfile);
+  overlay.addEventListener("click",function(e){if(e.target===overlay)closeProfile();});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&overlay.style.display==="flex")closeProfile();});
+
+  function decorateCards(){
+    var cards=document.querySelectorAll("#courseList .course-card[data-course-id]");
+    cards.forEach(function(card){
+      var actions=card.querySelector(".card-actions");
+      if(!actions || actions.querySelector("[data-course-profile]")) return;
+      var id=card.getAttribute("data-course-id");
+      var btn=document.createElement("button");
+      btn.type="button";btn.className="btn nj-course-profile-btn";btn.textContent="Course Profile";btn.setAttribute("data-course-profile",id);
+      actions.insertBefore(btn,actions.firstChild);
+    });
+  }
+  document.getElementById("courseList").addEventListener("click",function(e){
+    var btn=e.target.closest("[data-course-profile]");
+    if(!btn)return;
+    e.preventDefault();e.stopPropagation();openProfile(btn.getAttribute("data-course-profile"));
+  });
+  if(typeof window.renderCourses==="function"){
+    var baseRender=window.renderCourses;
+    window.renderCourses=function(){baseRender.apply(this,arguments);decorateCards();};
+  }
+  document.addEventListener("click",function(e){if(e.target.closest('.tab-btn[data-tab="explore"]'))setTimeout(decorateCards,80);});
+  setTimeout(decorateCards,350);
+  window.openNJCourseProfile=openProfile;
+})();
+</script>
+
 </body>
 </html>
