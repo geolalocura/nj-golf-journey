@@ -402,6 +402,31 @@
   }
 </style>
 
+<style>
+
+  /* Stage 6: compact, data-driven dashboard journey cards */
+  .dashboard-journey-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 1.25rem}
+  .dashboard-journey-card{min-width:0;background:#fff;border:1px solid var(--border);border-radius:12px;padding:1rem 1.1rem;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .dashboard-card-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:.8rem}
+  .dashboard-card-heading h3{color:var(--primary);font-size:1rem;margin-top:2px}
+  .dashboard-eyebrow{color:var(--muted);font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+  .dashboard-card-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#f0fdf4;font-size:1.15rem;flex:0 0 auto}
+  .dashboard-milestone-detail{font-size:.9rem;font-weight:650;color:#334155;min-height:2.7em}
+  .dashboard-milestone-track{height:9px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:.85rem 0 .55rem}
+  .dashboard-milestone-track>div{height:100%;background:linear-gradient(90deg,#16a34a,#4ade80);border-radius:99px;transition:width .25s}
+  .dashboard-card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:.76rem}
+  .dashboard-text-btn{border:0;background:transparent;color:var(--primary-light);font-weight:700;font-size:.78rem;cursor:pointer;padding:3px 0}
+  .dashboard-text-btn:hover{text-decoration:underline}
+  .dashboard-recent-list{display:grid;gap:0;min-height:86px}
+  .dashboard-recent-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:.48rem 0;border-bottom:1px solid #eef2f7;min-width:0}
+  .dashboard-recent-row:last-child{border-bottom:0}
+  .dashboard-recent-course{font-size:.82rem;font-weight:700;color:#1e293b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dashboard-recent-meta{font-size:.7rem;color:var(--muted)}
+  .dashboard-recent-score{font-size:.95rem;font-weight:800;color:var(--primary);white-space:nowrap}
+  .dashboard-empty{font-size:.82rem;color:var(--muted);padding:.55rem 0}
+  @media(max-width:700px){.dashboard-journey-grid{grid-template-columns:1fr}.dashboard-next-stat .stat-value{font-size:1.25rem}}
+
+</style>
 </head>
 <body>
   <header>
@@ -461,10 +486,10 @@
         <div class="stat-value" id="statRounds">0</div>
         <div class="stat-sub" id="statAvgScore">Avg Score: —</div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">Handicap Estimate</div>
-        <div class="stat-value" id="statHcp">—</div>
-        <div class="stat-sub" id="statHcpSub">Not calculated from test data</div>
+      <div class="stat-card dashboard-next-stat">
+        <div class="stat-label">Next Course Milestone</div>
+        <div class="stat-value" id="dashboardNextMilestone">5 courses</div>
+        <div class="stat-sub" id="dashboardMilestoneSub">Your next Garden State goal</div>
       </div>
     </div>
 
@@ -478,6 +503,26 @@
         <div class="progress-bar-fill" id="progressFill" style="width: 0%"></div>
       </div>
       <div class="county-grid" id="countyGrid"></div>
+    </div>
+
+    <div class="dashboard-journey-grid">
+      <section class="dashboard-journey-card" aria-labelledby="dashboardMilestoneTitle">
+        <div class="dashboard-card-heading">
+          <div><span class="dashboard-eyebrow">Keep the journey moving</span><h3 id="dashboardMilestoneTitle">Your next milestone</h3></div>
+          <span class="dashboard-card-icon" aria-hidden="true">🏆</span>
+        </div>
+        <div id="dashboardMilestoneDetail" class="dashboard-milestone-detail">Play your first course to begin your Garden State quest.</div>
+        <div class="dashboard-milestone-track"><div id="dashboardMilestoneFill" style="width:0%"></div></div>
+        <div class="dashboard-card-foot"><span id="dashboardMilestoneProgress">0 / 5 courses</span><button class="dashboard-text-btn" type="button" data-open-tab="explore">Find a course →</button></div>
+      </section>
+      <section class="dashboard-journey-card" aria-labelledby="dashboardRecentTitle">
+        <div class="dashboard-card-heading">
+          <div><span class="dashboard-eyebrow">Your golf activity</span><h3 id="dashboardRecentTitle">Recent rounds</h3></div>
+          <span class="dashboard-card-icon" aria-hidden="true">⛳</span>
+        </div>
+        <div id="dashboardRecentRounds" class="dashboard-recent-list"><p class="dashboard-empty">Your saved rounds will appear here.</p></div>
+        <div class="dashboard-card-foot"><span id="dashboardRecentCount">No rounds logged yet</span><button class="dashboard-text-btn" type="button" data-open-tab="rounds">View round history →</button></div>
+      </section>
     </div>
 
     </div>
@@ -2139,6 +2184,52 @@ window.addEventListener('DOMContentLoaded', function () {
     renderDiscovery();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+
+
+<script id="nj-stage6-dashboard">
+(function(){
+  'use strict';
+  function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
+  function courseName(round){var course=(typeof COURSES!=='undefined'?COURSES:[]).find(function(c){return Number(c.id)===Number(round.courseId);});return course?course.name:(round.courseName||round.course||'Golf round');}
+  function render(){
+    if(typeof COURSES==='undefined'||typeof playedIds==='undefined'||typeof rounds==='undefined')return;
+    var total=COURSES.length||142;
+    var count=COURSES.filter(function(c){return playedIds.has(Number(c.id));}).length;
+    var milestones=[5,10,25,50,75,100,total].filter(function(n,i,a){return n<=total&&a.indexOf(n)===i;}).sort(function(a,b){return a-b;});
+    var next=milestones.find(function(n){return n>count;});
+    if(!next)next=total;
+    var prior=milestones.filter(function(n){return n<=count;}).pop()||0;
+    var span=Math.max(1,next-prior),progress=Math.max(0,Math.min(100,(count-prior)/span*100));
+    var nextStat=document.getElementById('dashboardNextMilestone');
+    var nextSub=document.getElementById('dashboardMilestoneSub');
+    var detail=document.getElementById('dashboardMilestoneDetail');
+    var fill=document.getElementById('dashboardMilestoneFill');
+    var progressText=document.getElementById('dashboardMilestoneProgress');
+    if(nextStat)nextStat.textContent=next===count?'Complete!':next+' courses';
+    if(nextSub)nextSub.textContent=next===count?'All listed course milestones reached':'Next goal: '+next+' courses played';
+    if(detail)detail.textContent=next===count?'You have completed the Garden State course quest. What a milestone!':(next-count)+' more '+((next-count)===1?'course':'courses')+' to reach '+(next===total?'the Garden State Finisher milestone':next+' courses played')+'.';
+    if(fill)fill.style.width=(next===count?100:progress)+'%';
+    if(progressText)progressText.textContent=next===count?count+' / '+total+' courses':count+' / '+next+' toward next milestone';
+    var list=document.getElementById('dashboardRecentRounds');
+    var recentCount=document.getElementById('dashboardRecentCount');
+    if(list){
+      var sorted=rounds.filter(function(r){return Number(r.score)>0;}).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))||Number(b.id||0)-Number(a.id||0);}).slice(0,3);
+      if(!sorted.length)list.innerHTML='<p class="dashboard-empty">No rounds logged yet. Your latest rounds will appear here.</p>';
+      else list.innerHTML=sorted.map(function(r){var holes=/\b9\s*holes?/i.test(String(r.holes||'18 Holes'))?'9-hole':'18-hole';return '<div class="dashboard-recent-row"><div style="min-width:0"><div class="dashboard-recent-course" title="'+esc(courseName(r))+'">'+esc(courseName(r))+'</div><div class="dashboard-recent-meta">'+esc(r.date||'Date not recorded')+' · '+holes+'</div></div><div class="dashboard-recent-score">'+esc(r.score)+'</div></div>';}).join('');
+      if(recentCount)recentCount.textContent=rounds.length+' '+(rounds.length===1?'round':'rounds')+' logged';
+    }
+  }
+  function wrap(name){var original=window[name];if(typeof original!=='function'||original.__stage6Wrapped)return;var wrapped=function(){var result=original.apply(this,arguments);render();return result;};wrapped.__stage6Wrapped=true;window[name]=wrapped;}
+  wrap('updateStatsAndProgress');
+  wrap('renderRounds');
+  document.addEventListener('click',function(e){if(e.target.closest('.tab-btn[data-tab="dashboard"]'))setTimeout(render,0);});
+  var form=document.getElementById('roundForm');if(form)form.addEventListener('submit',function(){setTimeout(render,20);});
+  var importInput=document.getElementById('importJsonInput');if(importInput)importInput.addEventListener('change',function(){setTimeout(render,150);});
+  window.renderNJJourneyDashboard=render;
+  render();
+  setTimeout(render,100);
 })();
 </script>
 
