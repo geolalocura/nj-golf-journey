@@ -458,6 +458,7 @@
       <button class="tab-btn" data-tab="performance">Performance</button>
       <button class="tab-btn" data-tab="achievements">Achievements</button>
       <button class="tab-btn" data-tab="backup">Backup & Export</button>
+      <button class="tab-btn" data-tab="help">Help & Guide</button>
     </div>
 
     <div class="panel active" id="panel-dashboard">
@@ -667,6 +668,35 @@
           <input type="file" id="importJsonInput" accept=".json" style="display:none;" />
         </label>
       </div>
+      <section class="nj-reset-card" aria-labelledby="njResetHeading">
+        <div><h3 id="njResetHeading">Reset My Tracker</h3>
+        <p>Clear saved rounds, played-course progress, and the golfer name from this browser. Your full New Jersey course directory stays intact.</p></div>
+        <button class="btn nj-reset-btn" id="njResetTrackerBtn" type="button">Reset My Tracker</button>
+      </section>
+      <p class="nj-backup-note">Tip: Download a JSON backup before resetting if you may want to restore your data later. Backups are stored wherever you save the downloaded file.</p>
+    </div>
+
+    <div class="panel" id="panel-help">
+      <section class="nj-help-intro"><h2>Welcome to NJ Golf Journey</h2><p>This guide explains what each area does, how to record a round, and how the numbers are calculated. The goal is to track your journey across New Jersey public courses without making round entry complicated.</p></section>
+      <div class="nj-help-grid">
+        <article class="nj-help-card"><h3>Dashboard</h3><p>Your at-a-glance home screen. It shows courses played, completion progress, rounds logged, your next course milestone, county progress, and recent activity. Use the quick actions to log a round or explore courses.</p></article>
+        <article class="nj-help-card"><h3>Courses</h3><p>Browse the New Jersey course directory. Search by course, town, or county; filter by region, county, or played status; and use the map and discovery area to find courses you have not played.</p></article>
+        <article class="nj-help-card"><h3>Course profiles</h3><p>Open a course profile to see your visits and performance at that course, including rounds played, last visit, average score, best score, and recent rounds when that information is available.</p></article>
+        <article class="nj-help-card"><h3>Rounds</h3><p>Record a round with the date, course, total score, 9 or 18 holes, tees, course par, and optional notes. You can start from a course card or use the round-entry area on this tab. You do not need to enter hole-by-hole scores.</p></article>
+        <article class="nj-help-card"><h3>Performance</h3><p>Review scoring averages and course-by-course performance. Nine-hole and 18-hole rounds are kept separate for averages. Scores compared with par are included only when par is saved for that round.</p></article>
+        <article class="nj-help-card"><h3>Achievements</h3><p>Milestones celebrate course completion and round-history accomplishments. They update from the played-course list and saved rounds in this browser.</p></article>
+        <article class="nj-help-card"><h3>Backup & Export</h3><p>Download a JSON backup to preserve your played-course selections and round history, export rounds as a CSV spreadsheet, or restore a previous JSON backup. Keep a copy somewhere safe.</p></article>
+        <article class="nj-help-card"><h3>Help & Guide</h3><p>Come back here whenever you need a reminder about the tracker, scoring statistics, data storage, or how to protect your records.</p></article>
+      </div>
+      <section class="nj-help-card nj-help-wide"><h3>Understanding the statistics</h3><ul>
+        <li><strong>Courses played:</strong> courses marked as played in your course list. This is separate from the number of rounds logged.</li>
+        <li><strong>Average score:</strong> the arithmetic average of saved total scores for the relevant group of rounds.</li>
+        <li><strong>Average vs. par:</strong> your score minus the saved par for that round. A positive number is over par; a negative number is under par. Rounds without a saved par are excluded from this comparison.</li>
+        <li><strong>Course comparison:</strong> comparisons use rounds at the same course and the same number of holes where applicable. A lower score is better.</li>
+        <li><strong>Best score:</strong> your lowest saved total score for the selected course or round group.</li>
+        <li><strong>9-hole and 18-hole averages:</strong> shown separately so different round lengths are not mixed together.</li>
+      </ul><p class="nj-help-callout">NJ Golf Journey does not calculate an official handicap index. For hole-by-hole scoring and handicap tracking, continue using your preferred golf app.</p></section>
+      <section class="nj-help-card nj-help-wide"><h3>Your data and privacy</h3><p>Your entries are saved in this browser on this device. They do not automatically sync to another computer, browser, or phone. Clearing browser site data or changing devices can make local records unavailable, so download a JSON backup regularly. Restoring a backup replaces the current played-course selections and round history with the data in that backup.</p></section>
     </div>
   </div>
 
@@ -2234,5 +2264,56 @@ window.addEventListener('DOMContentLoaded', function () {
 })();
 </script>
 
+
+<style id="nj-stage7-help-reset">
+  .nj-reset-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:1rem;padding:1rem 1.15rem;border:1px solid #fecaca;border-radius:12px;background:#fffafa}
+  .nj-reset-card h3{color:#991b1b;font-size:1rem;margin:0 0 .25rem}.nj-reset-card p,.nj-backup-note{color:var(--muted);font-size:.84rem;margin:0;max-width:760px;line-height:1.5}
+  .nj-reset-btn{border-color:#ef4444!important;color:#991b1b!important;background:#fff!important;font-weight:700;white-space:nowrap}
+  .nj-help-intro{padding:1.2rem 1.35rem;margin-bottom:1rem;border:1px solid #bbf7d0;border-radius:13px;background:linear-gradient(120deg,#ecfdf5,#fff 75%)}
+  .nj-help-intro h2{color:#14532d;font-size:1.25rem;margin:0 0 .35rem}.nj-help-intro p{color:var(--muted);font-size:.9rem;line-height:1.6;margin:0;max-width:900px}
+  .nj-help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.8rem}
+  .nj-help-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem 1.1rem;min-width:0}
+  .nj-help-card h3{color:var(--primary);font-size:1rem;margin:0 0 .4rem}.nj-help-card p,.nj-help-card li{font-size:.86rem;color:var(--text);line-height:1.6}.nj-help-card p{margin:.2rem 0 0}.nj-help-wide{margin-top:.85rem}.nj-help-card ul{padding-left:1.2rem;margin:.35rem 0}.nj-help-card li+li{margin-top:.3rem}
+  .nj-help-callout{margin-top:.75rem!important;padding:.7rem .8rem;border-left:3px solid #16a34a;background:#f0fdf4;border-radius:6px}
+  @media(max-width:600px){.nj-reset-card{align-items:flex-start}.nj-reset-btn{width:100%}.nj-help-card{padding:.9rem}}
+</style>
+<script id="nj-stage7-help-reset-script">
+(function(){
+  'use strict';
+  var playedKey='nj_golf_played_v3', roundsKey='nj_golf_rounds_v3', nameKey='nj_golf_name_v3';
+  var resetButton=document.getElementById('njResetTrackerBtn');
+  var helpButton=document.querySelector('.tab-btn[data-tab="help"]');
+  if(helpButton){helpButton.addEventListener('click',function(){
+    document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active');});
+    document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active');});
+    helpButton.classList.add('active');
+    var panel=document.getElementById('panel-help');if(panel)panel.classList.add('active');
+  });}
+  if(resetButton){resetButton.addEventListener('click',function(){
+    var approved=window.confirm('Reset NJ Golf Journey on this browser? This will permanently clear your saved rounds, played-course progress, and golfer name. Your full course directory will remain. Download a JSON backup first if you may want to keep this data.');
+    if(!approved)return;
+    try{
+      localStorage.removeItem(playedKey);
+      localStorage.removeItem(roundsKey);
+      localStorage.removeItem(nameKey);
+      if(typeof playedIds!=='undefined')playedIds=new Set();
+      if(typeof rounds!=='undefined')rounds=[];
+      var nameInput=document.getElementById('golferName');if(nameInput)nameInput.value='';
+      if(typeof savePlayed==='function')savePlayed();
+      if(typeof saveRounds==='function')saveRounds();
+      if(typeof updateStatsAndProgress==='function')updateStatsAndProgress();
+      if(typeof renderCourses==='function')renderCourses();
+      if(typeof renderRounds==='function')renderRounds();
+      if(typeof window.renderNJPerformance==='function')window.renderNJPerformance();
+      if(typeof window.renderNJAchievements==='function')window.renderNJAchievements();
+      if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();
+      window.alert('Your tracker has been reset. The complete New Jersey course directory is still available.');
+    }catch(error){
+      console.error('Could not reset NJ Golf Journey data:',error);
+      window.alert('The tracker could not be fully reset. Please refresh the page and try again.');
+    }
+  });}
+})();
+</script>\n
 </body>
 </html>
