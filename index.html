@@ -420,9 +420,9 @@
         <div class="stat-sub" id="statAvgScore">Avg Score: —</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Est. Handicap Index</div>
+        <div class="stat-label">Handicap Estimate</div>
         <div class="stat-value" id="statHcp">—</div>
-        <div class="stat-sub">USGA-style differential</div>
+        <div class="stat-sub" id="statHcpSub">Not calculated from test data</div>
       </div>
     </div>
 
@@ -542,12 +542,17 @@
     </div>
 
     <div class="panel" id="panel-performance">
-      <div class="form-card">
-        <h3 style="font-size:1.08rem;color:var(--primary);">My Course Performance</h3>
-        <p class="performance-note">Compare your total scores and scores relative to par. Lower numbers are better. Only rounds with a recorded par are included in relative-to-par averages.</p>
+      <div class="form-card nj-stage3">
+        <h3 style="font-size:1.08rem;color:var(--primary);">Performance Center</h3>
+        <p class="performance-note">Your scoring overview, course rankings, personal records, and progress over time. Lower scores and lower scores relative to par are better. 9-hole and 18-hole rounds are analyzed separately.</p>
+        <h3 class="nj-analytics-heading">Scoring overview</h3>
         <div id="njPerformanceSummary" class="performance-grid"></div>
-        <h3 style="font-size:.98rem;margin:.5rem 0 .65rem;color:var(--primary);">Course-by-course comparison</h3>
-        <div id="njPerformanceTable" class="performance-table-wrap"></div>
+        <h3 class="nj-analytics-heading">Scoring trends</h3>
+        <div id="njTrendPanel" class="nj-analytics-card"></div>
+        <h3 class="nj-analytics-heading">Course rankings</h3>
+        <div class="nj-analytics-card"><div id="njPerformanceTable" class="performance-table-wrap"></div></div>
+        <h3 class="nj-analytics-heading">Personal records & milestones</h3>
+        <div id="njRecordsPanel" class="nj-records-grid"></div>
         <p id="njPerformanceFootnote" class="performance-note"></p>
       </div>
     </div>
@@ -826,14 +831,11 @@
         document.getElementById("statAvgScore").textContent = "Avg Score: —";
       }
 
-      const diffs = rounds.filter(r => r.diff !== null).map(r => r.diff).sort((a, b) => a - b);
-      if (diffs.length >= 1) {
-        const slice = diffs.slice(0, Math.min(8, diffs.length));
-        const hcp = (slice.reduce((s, d) => s + d, 0) / slice.length * 0.96).toFixed(1);
-        document.getElementById("statHcp").textContent = hcp;
-      } else {
-        document.getElementById("statHcp").textContent = "—";
-      }
+      // Do not display a fabricated handicap index. A valid index needs a
+      // properly maintained set of eligible score differentials and adjustments.
+      document.getElementById("statHcp").textContent = "—";
+      const hcpSub = document.getElementById("statHcpSub");
+      if (hcpSub) hcpSub.textContent = "Not calculated yet";
 
       renderCountyBreakdown();
     }
@@ -1713,109 +1715,128 @@ window.addEventListener('DOMContentLoaded', function () {
   var summary = document.getElementById("njPerformanceSummary");
   var table = document.getElementById("njPerformanceTable");
   var footnote = document.getElementById("njPerformanceFootnote");
-  if (!summary || !table) return;
+  var trendPanel = document.getElementById("njTrendPanel");
+  var recordsPanel = document.getElementById("njRecordsPanel");
+  if (!summary || !table || !trendPanel || !recordsPanel) return;
 
-  function esc(value) {
-    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
-      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
-    });
-  }
-  function signed(value, digits) {
-    if (!Number.isFinite(value)) return "—";
-    return (value > 0 ? "+" : "") + value.toFixed(digits == null ? 1 : digits);
-  }
+  var style = document.createElement("style");
+  style.textContent = `
+    .nj-stage3 .nj-analytics-heading{font-size:1rem;color:var(--primary);margin:1.25rem 0 .65rem}
+    .nj-stage3 .nj-analytics-card{background:#fff;border:1px solid #e2e8f0;border-radius:13px;padding:14px;margin-bottom:10px;min-width:0}
+    .nj-stage3 .performance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
+    .nj-stage3 .performance-stat{min-width:0}
+    .nj-stage3 .nj-records-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+    .nj-record-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:13px;min-width:0}
+    .nj-record-card small{display:block;color:#64748b;text-transform:uppercase;font-size:.68rem;font-weight:800;letter-spacing:.04em}
+    .nj-record-card strong{display:block;color:#14532d;font-size:1.08rem;margin-top:5px;overflow-wrap:anywhere}
+    .nj-record-card span{display:block;color:#64748b;font-size:.78rem;margin-top:3px}
+    .nj-trend-svg{width:100%;height:auto;display:block;max-height:250px}
+    .nj-trend-legend{display:flex;flex-wrap:wrap;gap:14px;color:#64748b;font-size:.78rem;margin-top:6px}
+    .nj-trend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#16a34a}
+    .nj-ranking-note{font-size:.78rem;color:#64748b;margin:0 0 9px}
+    .nj-ranking-format{font-weight:800;color:#14532d;margin:12px 0 6px}
+    .nj-stage3 .performance-table{min-width:620px}
+    @media(max-width:600px){.nj-stage3 .performance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nj-stage3 .performance-stat .value{font-size:1.15rem}}
+  `;
+  document.head.appendChild(style);
+
+  function esc(value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function signed(value, digits) { return Number.isFinite(value) ? (value > 0 ? "+" : "") + value.toFixed(digits == null ? 1 : digits) : "—"; }
   function getCourse(round) {
     var id = Number(round.courseId);
     return (typeof COURSES !== "undefined" ? COURSES.find(function (c) { return Number(c.id) === id; }) : null) ||
-      (typeof COURSES !== "undefined" ? COURSES.find(function (c) { return c.name.toLowerCase() === String(round.courseName || round.course || "").toLowerCase(); }) : null);
+      (typeof COURSES !== "undefined" ? COURSES.find(function (c) { return String(c.name).toLowerCase() === String(round.courseName || round.course || "").toLowerCase(); }) : null);
   }
-  function getRounds() {
-    return (typeof rounds !== "undefined" && Array.isArray(rounds)) ? rounds.filter(function (r) {
-      return Number(r.score) > 0 && getCourse(r);
-    }) : [];
+  function holeCount(r) { return /(^|\b)9\s*holes?/i.test(String(r.holes || "18 Holes")) ? 9 : 18; }
+  function getRounds() { return (typeof rounds !== "undefined" && Array.isArray(rounds)) ? rounds.filter(function (r) { return Number(r.score) > 0 && getCourse(r); }) : []; }
+  function average(rs, fn) { var vals = rs.map(fn).filter(Number.isFinite); return vals.length ? vals.reduce(function (a,b) { return a+b; },0)/vals.length : null; }
+  function metric(label, value, sub) { return '<div class="performance-stat"><div class="label">'+esc(label)+'</div><div class="value">'+esc(value)+'</div><div class="sub">'+esc(sub||"")+'</div></div>'; }
+  function record(label, value, sub) { return '<div class="nj-record-card"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><span>'+esc(sub||"")+'</span></div>'; }
+  function roundDate(r) { return String(r.date || ""); }
+  function courseEntries(all, format) {
+    var map = new Map();
+    all.filter(function(r){return holeCount(r)===format;}).forEach(function(r){
+      var c=getCourse(r); if(!c)return;
+      if(!map.has(String(c.id))) map.set(String(c.id),{course:c,rounds:[]});
+      map.get(String(c.id)).rounds.push(r);
+    });
+    return Array.from(map.values()).map(function(entry){
+      var rs=entry.rounds.slice().sort(function(a,b){return roundDate(a).localeCompare(roundDate(b));});
+      var withPar=rs.filter(function(r){return Number(r.par)>0;});
+      var first=rs[0], last=rs[rs.length-1];
+      var firstVs=first && Number(first.par)>0 ? Number(first.score)-Number(first.par) : null;
+      var lastVs=last && Number(last.par)>0 ? Number(last.score)-Number(last.par) : null;
+      return {course:entry.course,rounds:rs, count:rs.length, avg:average(rs,function(r){return Number(r.score);}), avgPar:average(withPar,function(r){return Number(r.score)-Number(r.par);}), best:Math.min.apply(null,rs.map(function(r){return Number(r.score);})), first:first,last:last, improvement:first && last && first!==last ? Number(first.score)-Number(last.score) : null, improvementPar:firstVs!=null && lastVs!=null && first!==last ? firstVs-lastVs : null};
+    });
   }
-  function metric(label, value, sub) {
-    return '<div class="performance-stat"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub || "") + '</div></div>';
+  function renderTrend(all) {
+    var valid=all.filter(function(r){return Number(r.par)>0 && Number.isFinite(Number(r.score)) && roundDate(r);}).slice().sort(function(a,b){return roundDate(a).localeCompare(roundDate(b));}).slice(-12);
+    if(valid.length<2){trendPanel.innerHTML='<p class="performance-note">Log at least two dated rounds with course par to see your scoring trend relative to par. Your 9-hole and 18-hole averages are still shown separately above.</p>';return;}
+    var values=valid.map(function(r){return Number(r.score)-Number(r.par);});
+    var min=Math.min.apply(null,values), max=Math.max.apply(null,values); if(min===max){min-=1;max+=1;}
+    var w=720,h=190,left=34,right=18,top=16,bottom=35;
+    var pts=values.map(function(v,i){var x=left+i*(w-left-right)/(values.length-1);var y=top+(max-v)*(h-top-bottom)/(max-min);return [x,y];});
+    var poly=pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' ');
+    var circles=pts.map(function(p,i){return '<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4.5" fill="#16a34a"><title>'+esc(roundDate(valid[i]))+': '+signed(values[i],0)+' vs par</title></circle>';}).join('');
+    var labels=pts.map(function(p,i){return i===0||i===pts.length-1||i===Math.floor(pts.length/2)?'<text x="'+p[0].toFixed(1)+'" y="'+(h-10)+'" text-anchor="middle" font-size="10" fill="#64748b">'+esc(roundDate(valid[i]).slice(5))+'</text>':'';}).join('');
+    var zeroY=top+(max-0)*(h-top-bottom)/(max-min);
+    trendPanel.innerHTML='<p class="nj-ranking-note">Last '+valid.length+' rounds with par recorded · lower points are better · 9-hole and 18-hole rounds are shown together as strokes relative to each round’s own par</p><svg class="nj-trend-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Scoring trend relative to par"><line x1="'+left+'" y1="'+zeroY.toFixed(1)+'" x2="'+(w-right)+'" y2="'+zeroY.toFixed(1)+'" stroke="#cbd5e1" stroke-dasharray="4 4"/><polyline points="'+poly+'" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+circles+labels+'<text x="4" y="'+(zeroY-5).toFixed(1)+'" font-size="10" fill="#64748b">E</text></svg><div class="nj-trend-legend"><span><i class="nj-trend-dot"></i>Score vs par</span><span>Each point is one round</span></div>';
   }
   function render() {
-    var all = getRounds();
-    var withPar = all.filter(function (r) { return Number(r.par) > 0; });
-    function holeCount(r) { return String(r.holes || "18 Holes").toLowerCase().indexOf("9") === 0 || String(r.holes || "").indexOf("9 Holes") >= 0 ? 9 : 18; }
-    var rounds18 = all.filter(function (r) { return holeCount(r) === 18; });
-    var rounds9 = all.filter(function (r) { return holeCount(r) === 9; });
-    function avgScore(rs) { return rs.length ? rs.reduce(function (sum,r) { return sum + Number(r.score); },0) / rs.length : null; }
-    var avgVsPar = withPar.length ? withPar.reduce(function (sum, r) { return sum + Number(r.score) - Number(r.par); }, 0) / withPar.length : null;
-    var best18 = rounds18.length ? Math.min.apply(null, rounds18.map(function(r){return Number(r.score);})) : null;
-    var courseMap = new Map();
-    all.forEach(function (r) {
-      var c = getCourse(r);
-      if (!c) return;
-      var format = holeCount(r);
-      var key = String(c.id) + "-" + format;
-      if (!courseMap.has(key)) courseMap.set(key, {course:c, holes:format, rounds:[]});
-      courseMap.get(key).rounds.push(r);
-    });
-    var cards = Array.from(courseMap.values()).map(function (entry) {
-      var rs = entry.rounds.slice().sort(function (a,b) { return String(a.date || "").localeCompare(String(b.date || "")); });
-      var pars = rs.filter(function (r) { return Number(r.par) > 0; });
-      var last = rs.length ? rs[rs.length - 1] : null;
-      var previous = rs.length > 1 ? rs[rs.length - 2] : null;
-      var delta = last && previous ? Number(last.score) - Number(previous.score) : null;
-      var deltaPar = last && previous && Number(last.par) > 0 && Number(previous.par) > 0
-        ? (Number(last.score)-Number(last.par)) - (Number(previous.score)-Number(previous.par)) : null;
-      return {
-        course:entry.course, holes:entry.holes, rounds:rs.length,
-        avg:rs.reduce(function (sum,r) { return sum+Number(r.score); },0)/rs.length,
-        avgPar:pars.length ? pars.reduce(function(sum,r){return sum+Number(r.score)-Number(r.par);},0)/pars.length : null,
-        best:Math.min.apply(null,rs.map(function(r){return Number(r.score);})),
-        last:last, previous:previous, delta:delta, deltaPar:deltaPar
-      };
-    });
-    summary.innerHTML =
-      metric("18-hole scoring avg", avgScore(rounds18) == null ? "—" : avgScore(rounds18).toFixed(1), rounds18.length + " recorded rounds") +
-      metric("9-hole scoring avg", avgScore(rounds9) == null ? "—" : avgScore(rounds9).toFixed(1), rounds9.length + " recorded rounds") +
-      metric("Average vs par", avgVsPar == null ? "—" : signed(avgVsPar), withPar.length + " rounds with par recorded") +
-      metric("Best 18-hole score", best18 == null ? "—" : String(best18), all.length + " total rounds recorded");
+    var all=getRounds();
+    var r9=all.filter(function(r){return holeCount(r)===9;}), r18=all.filter(function(r){return holeCount(r)===18;});
+    var p9=r9.filter(function(r){return Number(r.par)>0;}), p18=r18.filter(function(r){return Number(r.par)>0;});
+    var avg9=average(r9,function(r){return Number(r.score);}), avg18=average(r18,function(r){return Number(r.score);});
+    var avg9par=average(p9,function(r){return Number(r.score)-Number(r.par);}), avg18par=average(p18,function(r){return Number(r.score)-Number(r.par);});
+    var best9=r9.length?Math.min.apply(null,r9.map(function(r){return Number(r.score);})):null;
+    var best18=r18.length?Math.min.apply(null,r18.map(function(r){return Number(r.score);})):null;
+    summary.innerHTML=metric("18-hole average",avg18==null?"—":avg18.toFixed(1),r18.length+" rounds")+
+      metric("18-hole average vs par",avg18par==null?"—":signed(avg18par),p18.length+" rounds with par")+
+      metric("9-hole average",avg9==null?"—":avg9.toFixed(1),r9.length+" rounds")+
+      metric("9-hole average vs par",avg9par==null?"—":signed(avg9par),p9.length+" rounds with par")+
+      metric("Best 18-hole score",best18==null?"—":String(best18),"18-hole rounds only")+
+      metric("Best 9-hole score",best9==null?"—":String(best9),"9-hole rounds only");
 
-    if (!cards.length) {
-      table.innerHTML = '<p class="performance-note">No rounds recorded yet. Log a total score from a course card or Round History to start building your course stats.</p>';
-      footnote.textContent = "";
-      return;
+    var entries18=courseEntries(all,18), entries9=courseEntries(all,9);
+    function rankingBlock(entries,format){
+      if(!entries.length)return '<p class="performance-note">No '+format+'-hole rounds recorded yet.</p>';
+      var ranked=entries.slice().sort(function(a,b){if(a.avgPar!=null&&b.avgPar!=null)return a.avgPar-b.avgPar||a.avg-b.avg;if(a.avgPar!=null)return -1;if(b.avgPar!=null)return 1;return a.avg-b.avg;});
+      var html='<div class="nj-ranking-format">'+format+'-hole course ranking · lowest average vs par first</div><div class="performance-table-wrap"><table class="performance-table"><thead><tr><th>Rank</th><th>Course</th><th>Rounds</th><th>Avg score</th><th>Avg vs par</th><th>Best</th></tr></thead><tbody>';
+      ranked.forEach(function(c,i){html+='<tr><td>'+(i+1)+'</td><td><strong>'+esc(c.course.name)+'</strong><div style="font-size:.73rem;color:#64748b">'+esc(c.course.city)+', '+esc(c.course.county)+' County</div></td><td>'+c.count+'</td><td>'+c.avg.toFixed(1)+'</td><td>'+(c.avgPar==null?'—':signed(c.avgPar))+'</td><td>'+c.best+'</td></tr>';});
+      return html+'</tbody></table></div>';
     }
-    cards.sort(function(a,b) {
-      if (a.avgPar != null && b.avgPar != null) return a.avgPar-b.avgPar || a.avg-b.avg;
-      if (a.avgPar != null) return -1;
-      if (b.avgPar != null) return 1;
-      return a.avg-b.avg;
-    });
-    var html = '<table class="performance-table"><thead><tr><th>Course</th><th>Format</th><th>Rounds</th><th>Avg score</th><th>Avg vs par</th><th>Best</th><th>Last score</th><th>Change vs previous</th></tr></thead><tbody>';
-    cards.forEach(function (c) {
-      var lastText = c.last ? String(c.last.score) + (Number(c.last.par)>0 ? " ("+signed(Number(c.last.score)-Number(c.last.par),0)+")" : "") : "—";
-      var change = c.delta == null ? "—" : signed(c.delta,0) + " strokes";
-      if (c.delta != null && c.delta < 0) change += " better";
-      else if (c.delta != null && c.delta > 0) change += " higher";
-      else if (c.delta === 0) change += " same";
-      if (c.deltaPar != null) change += " / " + signed(c.deltaPar,0) + " vs par";
-      html += '<tr><td><strong>' + esc(c.course.name) + '</strong><div style="font-size:.73rem;color:#64748b;">' + esc(c.course.city) + ', ' + esc(c.course.county) + ' County</div></td>' +
-        '<td>' + c.holes + ' holes</td><td>' + c.rounds + '</td><td>' + c.avg.toFixed(1) + '</td><td>' + (c.avgPar == null ? "—" : signed(c.avgPar)) + '</td><td>' + c.best + '</td><td>' + esc(lastText) + '</td><td>' + esc(change) + '</td></tr>';
-    });
-    html += '</tbody></table>';
-    table.innerHTML = html;
-    var missingPar = all.length - withPar.length;
-    footnote.textContent = missingPar ? missingPar + " older round(s) don't have a saved course par, so they're included in total-score averages but excluded from relative-to-par averages. New rounds include editable par and hole-count fields. 9-hole and 18-hole scoring averages are kept separate." : "Ranking is sorted by average relative to par where available; rounds are separated by 9-hole and 18-hole format. Last-visit change compares the two most recent rounds in the same format at that course.";
+    table.innerHTML='<p class="nj-ranking-note">Courses are ranked within each format. A course needs at least one round with par recorded to appear in the relative-to-par portion of the ranking; total-score averages still include rounds without par.</p>'+rankingBlock(entries18,18)+rankingBlock(entries9,9);
+
+    var mostPlayed=entries18.concat(entries9).sort(function(a,b){return b.count-a.count;})[0];
+    var improvementCandidates=entries18.concat(entries9).filter(function(c){return c.improvement!=null;}).sort(function(a,b){return b.improvement-a.improvement;});
+    var mostImproved=improvementCandidates[0];
+    var bestRound18=r18.slice().sort(function(a,b){return Number(a.score)-Number(b.score);})[0];
+    var bestRound9=r9.slice().sort(function(a,b){return Number(a.score)-Number(b.score);})[0];
+    var latest=all.slice().sort(function(a,b){return roundDate(b).localeCompare(roundDate(a));})[0];
+    recordsPanel.innerHTML=record("Lowest 18-hole round",bestRound18?String(bestRound18.score)+" strokes":"—",bestRound18?getCourse(bestRound18).name+" · "+roundDate(bestRound18):"No 18-hole rounds yet")+
+      record("Lowest 9-hole round",bestRound9?String(bestRound9.score)+" strokes":"—",bestRound9?getCourse(bestRound9).name+" · "+roundDate(bestRound9):"No 9-hole rounds yet")+
+      record("Most-played course",mostPlayed?mostPlayed.course.name:"—",mostPlayed?mostPlayed.count+" rounds logged":"No rounds logged yet")+
+      record("Biggest score improvement",mostImproved?(mostImproved.improvement>0?mostImproved.improvement+" strokes lower":mostImproved.improvement===0?"No change":Math.abs(mostImproved.improvement)+" strokes higher"):"—",mostImproved?mostImproved.course.name+" · first recorded round vs latest":"Need at least two rounds at one course and format")+
+      record("Latest round",latest?String(latest.score)+" strokes":"—",latest?getCourse(latest).name+" · "+roundDate(latest):"No rounds logged yet")+
+      record("Courses with round history",String(new Set(all.map(function(r){return getCourse(r).id;})).size),"Unique courses with at least one logged round");
+    renderTrend(all);
+    var missingPar=all.filter(function(r){return !(Number(r.par)>0);}).length;
+    footnote.textContent=missingPar?missingPar+" round(s) without a saved par are included in total-score averages and best-round records, but excluded from relative-to-par averages and the trend chart. Improvement compares the first and latest recorded round at the same course and hole count; it is a simple score change, not a handicap adjustment.":"All recorded rounds include par. Rankings are separated by 9-hole and 18-hole format; improvement compares the first and latest recorded round at the same course and hole count.";
   }
 
-  // Re-render analytics whenever either existing round-entry route refreshes history.
+  // Keep the analytics live after either round-entry route, deletes, or backup restores.
   if (typeof window.renderRounds === "function") {
-    var originalRenderRounds = window.renderRounds;
-    window.renderRounds = function () { originalRenderRounds.apply(this, arguments); render(); };
+    var originalRenderRounds=window.renderRounds;
+    window.renderRounds=function(){originalRenderRounds.apply(this,arguments);render();};
   }
-  var form = document.getElementById("roundForm");
-  if (form) form.addEventListener("submit", function () { setTimeout(render, 0); });
-  document.addEventListener("click", function (event) {
-    var tab = event.target.closest('.tab-btn[data-tab="performance"]');
-    if (tab) setTimeout(render, 0);
-  });
+  var form=document.getElementById("roundForm");
+  if(form)form.addEventListener("submit",function(){setTimeout(render,0);});
+  var roundsBody=document.getElementById("roundsBody");
+  if(roundsBody)roundsBody.addEventListener("click",function(){setTimeout(render,0);});
+  var importInput=document.getElementById("importJsonInput");
+  if(importInput)importInput.addEventListener("change",function(){setTimeout(render,100);});
+  document.addEventListener("click",function(event){if(event.target.closest('.tab-btn[data-tab="performance"]'))setTimeout(render,0);});
+  window.renderNJPerformance=render;
   render();
 })();
 </script>
