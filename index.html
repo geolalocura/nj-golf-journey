@@ -361,6 +361,46 @@
     .performance-table td,.performance-table th { white-space:nowrap; }
     .performance-table td:first-child { white-space:normal; min-width:190px; }
   </style>
+
+<style id="nj-stage5-polish">
+  html, body { max-width:100%; overflow-x:hidden; }
+  .container, .panel, .form-card, .progress-card, .nj-achievements-wrap { min-width:0; max-width:100%; }
+  .nj-achievement-grid { width:100%; min-width:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)) !important; }
+  .nj-achievement { min-width:0; overflow-wrap:anywhere; }
+  .nj-achievement > div:last-child { min-width:0; flex:1; }
+  .nj-achievement-progress-top { min-width:0; }
+  .nj-achievement-progress-top span:last-child { text-align:right; overflow-wrap:anywhere; }
+  .controls { min-width:0; }
+  .controls > * { min-width:0; max-width:100%; }
+  .controls input[type="text"] { flex:1 1 240px; }
+  .controls select { flex:1 1 160px; }
+  .course-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); min-width:0; }
+  .course-card { min-width:0; overflow-wrap:anywhere; }
+  .card-actions { flex-wrap:wrap; }
+  .card-actions > * { min-width:0; }
+  .nj-discovery { background:linear-gradient(120deg,#f0fdf4,#fff); border:1px solid #bbf7d0; border-radius:12px; padding:14px 16px; margin:0 0 14px; min-width:0; }
+  .nj-discovery-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .nj-discovery-head strong { color:#14532d; font-size:.98rem; }
+  .nj-discovery-meta { color:#64748b; font-size:.82rem; }
+  .nj-discovery-picks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:9px; }
+  .nj-pick { background:#fff; border:1px solid #dbece0; border-radius:9px; padding:10px; min-width:0; }
+  .nj-pick strong { display:block; color:#14532d; font-size:.86rem; overflow-wrap:anywhere; }
+  .nj-pick span { display:block; color:#64748b; font-size:.76rem; margin:2px 0 7px; }
+  .nj-pick button, .nj-discovery button { border:1px solid #bbf7d0; background:#f0fdf4; color:#14532d; border-radius:7px; padding:6px 9px; font-size:.76rem; font-weight:700; cursor:pointer; }
+  .nj-course-results { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; color:#64748b; font-size:.82rem; margin:0 0 10px; }
+  .nj-course-results strong { color:#14532d; }
+  .nj-no-results { background:#fff; border:1px dashed #cbd5e1; border-radius:10px; padding:20px; color:#64748b; text-align:center; grid-column:1/-1; }
+  @media(max-width:640px) {
+    .container { padding-left:12px; padding-right:12px; }
+    .nj-achievement-grid { grid-template-columns:1fr !important; }
+    .nj-achievement-progress-top { align-items:flex-start; flex-direction:column; }
+    .nj-achievement-progress-top span:last-child { text-align:left; }
+    .controls input[type="text"], .controls select { flex:1 1 100%; width:100%; }
+    .nj-discovery { padding:12px; }
+    .course-list { grid-template-columns:1fr; }
+  }
+</style>
+
 </head>
 <body>
   <header>
@@ -2044,6 +2084,60 @@ window.addEventListener('DOMContentLoaded', function () {
   var imp=document.getElementById('importJsonInput');if(imp)imp.addEventListener('change',function(){setTimeout(render,120);});
   document.addEventListener('click',function(e){if(e.target.closest('.tab-btn[data-tab="achievements"]'))setTimeout(render,0);});
   window.renderNJAchievements=render;render();
+})();
+</script>
+
+
+<script id="nj-stage5-discovery">
+(function(){
+  'use strict';
+  function init(){
+    var panel=document.getElementById('panel-explore');
+    var controls=panel&&panel.querySelector('.controls');
+    var list=document.getElementById('courseList');
+    if(!panel||!controls||!list||typeof COURSES==='undefined'||typeof playedIds==='undefined') return;
+    var box=document.createElement('section');
+    box.className='nj-discovery';
+    box.innerHTML='<div class="nj-discovery-head"><div><strong>Find your next NJ course</strong><div class="nj-discovery-meta" id="njDiscoveryMeta">Courses you have not played yet</div></div><button type="button" id="njShowUnplayed">Show all unplayed</button></div><div class="nj-discovery-picks" id="njDiscoveryPicks"></div>';
+    controls.insertAdjacentElement('afterend',box);
+    var result=document.createElement('div');
+    result.className='nj-course-results'; result.id='njCourseResults';
+    list.insertAdjacentElement('beforebegin',result);
+    function filtered(){
+      var q=document.getElementById('searchInput').value.trim().toLowerCase();
+      var region=document.getElementById('regionFilter').value;
+      var county=document.getElementById('countyFilter').value;
+      var status=document.getElementById('statusFilter').value;
+      return COURSES.filter(function(c){var done=playedIds.has(c.id);return (region==='ALL'||c.region===region)&&(county==='ALL'||c.county===county)&&(status==='ALL'||(status==='PLAYED'?done:!done))&&(!q||[c.name,c.city,c.county].join(' ').toLowerCase().includes(q));});
+    }
+    function renderDiscovery(){
+      var unplayed=COURSES.filter(function(c){return !playedIds.has(c.id);});
+      var picks=unplayed.slice().sort(function(a,b){return a.county.localeCompare(b.county)||a.name.localeCompare(b.name);}).slice(0,4);
+      document.getElementById('njDiscoveryMeta').textContent=unplayed.length+' courses still to explore across New Jersey';
+      document.getElementById('njDiscoveryPicks').innerHTML=picks.length?picks.map(function(c){return '<article class="nj-pick"><strong>'+escapeHtml(c.name)+'</strong><span>'+escapeHtml(c.city)+' · '+escapeHtml(c.county)+' County · '+c.holes+' holes</span><button type="button" data-nj-find="'+c.id+'">Find this course</button></article>';}).join(''):'<div class="nj-no-results">You have marked every course as played. Great work!</div>';
+      var shown=filtered();
+      document.getElementById('njCourseResults').innerHTML='<span><strong>'+shown.length+'</strong> courses match your filters</span><span>'+unplayed.length+' not played yet statewide</span>';
+      if(!shown.length) list.innerHTML='<div class="nj-no-results">No courses match these filters. Try clearing your search or choosing another region or county.</div>';
+    }
+    function escapeHtml(v){return String(v).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});}
+    document.getElementById('njShowUnplayed').addEventListener('click',function(){
+      document.getElementById('statusFilter').value='UNPLAYED';
+      document.getElementById('searchInput').value='';
+      if(typeof renderCourses==='function')renderCourses();renderDiscovery();
+    });
+    box.addEventListener('click',function(e){var b=e.target.closest('[data-nj-find]');if(!b)return;var c=COURSES.find(function(x){return x.id===Number(b.getAttribute('data-nj-find'));});if(!c)return;
+      document.getElementById('searchInput').value=c.name;
+      document.getElementById('statusFilter').value='UNPLAYED';
+      document.getElementById('regionFilter').value='ALL';document.getElementById('countyFilter').value='ALL';
+      if(typeof renderCourses==='function')renderCourses();renderDiscovery();
+    });
+    ['searchInput','regionFilter','countyFilter','statusFilter'].forEach(function(id){document.getElementById(id).addEventListener('input',renderDiscovery);});
+    if(list){list.addEventListener('click',function(){setTimeout(renderDiscovery,0);});}
+    var toggle=document.getElementById('toggleCountyBtn');if(toggle)toggle.addEventListener('click',function(){setTimeout(renderDiscovery,0);});
+    document.addEventListener('click',function(e){if(e.target.closest('.tab-btn[data-tab="explore"]'))setTimeout(renderDiscovery,80);});
+    renderDiscovery();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
 
