@@ -2293,24 +2293,30 @@ window.addEventListener('DOMContentLoaded', function () {
     var approved=window.confirm('Reset NJ Golf Journey on this browser? This will permanently clear your saved rounds, played-course progress, and golfer name. Your full course directory will remain. Download a JSON backup first if you may want to keep this data.');
     if(!approved)return;
     try{
-      localStorage.removeItem(playedKey);
-      localStorage.removeItem(roundsKey);
-      localStorage.removeItem(nameKey);
+      // Reset the in-memory state first. Persist empty arrays (rather than removing
+      // these keys) so the app's first-load defaults cannot mark courses as played.
       if(typeof playedIds!=='undefined')playedIds=new Set();
       if(typeof rounds!=='undefined')rounds=[];
+      localStorage.setItem(playedKey,'[]');
+      localStorage.setItem(roundsKey,'[]');
+      localStorage.removeItem(nameKey);
       var nameInput=document.getElementById('golferName');if(nameInput)nameInput.value='';
-      if(typeof savePlayed==='function')savePlayed();
-      if(typeof saveRounds==='function')saveRounds();
-      if(typeof updateStatsAndProgress==='function')updateStatsAndProgress();
-      if(typeof renderCourses==='function')renderCourses();
-      if(typeof renderRounds==='function')renderRounds();
-      if(typeof window.renderNJPerformance==='function')window.renderNJPerformance();
-      if(typeof window.renderNJAchievements==='function')window.renderNJAchievements();
-      if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();
+
+      // Refresh each view independently. A secondary panel failing to redraw
+      // must not turn a successful data reset into a misleading reset error.
+      [
+        function(){if(typeof updateStatsAndProgress==='function')updateStatsAndProgress();},
+        function(){if(typeof renderCourses==='function')renderCourses();},
+        function(){if(typeof renderRounds==='function')renderRounds();},
+        function(){if(typeof window.renderNJPerformance==='function')window.renderNJPerformance();},
+        function(){if(typeof window.renderNJAchievements==='function')window.renderNJAchievements();},
+        function(){if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();}
+      ].forEach(function(refresh){try{refresh();}catch(refreshError){console.warn('A tracker panel could not refresh after reset:',refreshError);}});
+
       window.alert('Your tracker has been reset. The complete New Jersey course directory is still available.');
     }catch(error){
       console.error('Could not reset NJ Golf Journey data:',error);
-      window.alert('The tracker could not be fully reset. Please refresh the page and try again.');
+      window.alert('The tracker could not save the reset. Check that browser storage is available, refresh the page, and try again.');
     }
   });}
 })();
