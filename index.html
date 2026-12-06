@@ -2176,7 +2176,10 @@ window.addEventListener('DOMContentLoaded', function () {
     var box=document.createElement('section');
     box.className='nj-discovery';
     box.innerHTML='<div class="nj-discovery-head"><div><strong>Find your next NJ course</strong><div class="nj-discovery-meta" id="njDiscoveryMeta">Courses you have not played yet</div></div><button type="button" id="njShowUnplayed">Show all unplayed</button></div><div class="nj-discovery-picks" id="njDiscoveryPicks"></div>';
-    controls.insertAdjacentElement('afterend',box);
+    // Keep the map directly beneath search and filters; place course discovery below it.
+    var mapWrap=panel.querySelector('.map-wrap');
+    if(mapWrap) mapWrap.insertAdjacentElement('afterend',box);
+    else controls.insertAdjacentElement('afterend',box);
     var result=document.createElement('div');
     result.className='nj-course-results'; result.id='njCourseResults';
     list.insertAdjacentElement('beforebegin',result);
