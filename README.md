@@ -14,7 +14,8 @@ NJ Golf Journey is a browser-based tracker for exploring New Jersey public and m
 - **Rounds:** record a simple 9-hole or 18-hole round with date, tees, total score, par, and optional notes.
 - **Performance:** review scoring averages, performance relative to par when par was recorded, course comparisons, trends, and personal records.
 - **Achievements:** follow course and round milestones.
-- **Backup & Export:** export your tracker data and restore it from a backup.
+- **Backup & Export:** export your tracker data, restore it from a backup, or reset your saved progress while keeping the course directory.
+- **Help & Guide:** in-app explanations of each section, scoring statistics, and local data storage.
 
 ## What this app tracks
 
@@ -28,13 +29,16 @@ Nine-hole and 18-hole rounds are analyzed separately. Scores from older rounds w
 2. Visit **Courses** to browse courses and mark courses you have played.
 3. Use either round-entry option to record a round. Enter the total score and the correct par for that round.
 4. Visit **Dashboard**, **Performance**, and **Achievements** to follow your progress.
-5. Use **Backup & Export** periodically to save a copy of your data.
+5. Visit **Help & Guide** whenever you need an explanation of a section or statistic.
+6. Use **Backup & Export** periodically to save a copy of your data.
 
 ## Where your data is stored
 
 The app currently saves tracker information in the browser's local storage on the device and browser where you use it. It is not automatically synced between devices or browsers. Clearing browser site data can remove locally saved information. Export a backup regularly and keep it somewhere safe.
 
-Restoring a backup replaces the tracker data in the browser with the data contained in that backup. Make a fresh export before restoring if you want to preserve the current state.
+Restoring a backup replaces the played-course selections and round history in the browser with the data contained in that backup. Make a fresh export before restoring if you want to preserve the current state.
+
+The **Reset My Tracker** control in Backup & Export clears the golfer name, saved rounds, and played-course progress after a confirmation prompt. It does not delete the built-in New Jersey course directory. Export a backup first if you may want to recover your data.
 
 ## Project files
 
