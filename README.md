@@ -1,60 +1,167 @@
 # NJ Golf Journey
 
-**Explore New Jersey. Track your rounds. Follow your golf journey.**
+A personal golf dashboard for exploring New Jersey public golf courses,
+tracking the courses you've played, and following your progress across
+the state.
 
-NJ Golf Journey is a browser-based tracker for exploring New Jersey public and municipal golf courses, recording visits and round scores, and following personal progress across the state.
+**Live app:** https://geolalocura.github.io/nj-golf-journey/
 
-> **Live app:** https://geolalocura.github.io/nj-golf-journey/  
-> This address will become active after the GitHub repository is renamed to `nj-golf-journey` and GitHub Pages finishes publishing.
+## What it does
 
-## Features
+NJ Golf Journey is designed to track your New Jersey golf journey at the
+**course level**. It keeps course visits and overall round results
+organized without replacing a dedicated golf-scoring app.
 
-- **Dashboard:** statewide course progress, county progress, next milestone, and recent rounds.
-- **Courses:** browse the New Jersey course list, view played and unplayed courses, and explore course profiles.
-- **Rounds:** record a simple 9-hole or 18-hole round with date, tees, total score, par, and optional notes.
-- **Performance:** review scoring averages, performance relative to par when par was recorded, course comparisons, trends, and personal records.
-- **Achievements:** follow course and round milestones.
-- **Backup & Export:** export your tracker data, restore it from a backup, or reset your saved progress while keeping the course directory.
-- **Help & Guide:** in-app explanations of each section, scoring statistics, and local data storage.
+-   Explore a directory of **144 New Jersey golf courses**.
+-   See which courses you've played and which ones are still on your
+    list.
+-   View course details and your personal history at each course.
+-   Record a round using either the course page or the Rounds area.
+-   Track overall scores, score averages, personal bests, and progress.
+-   Review achievements, milestones, and county/course completion.
+-   Import historical rounds from an 18Birdies JSON archive.
+-   Review imported rounds that still need course par information.
+-   Back up and restore your tracker data.
 
-## What this app tracks
+> **This app does not track hole-by-hole scores.** Use 18Birdies or
+> another golf app for detailed scoring during a round; NJ Golf Journey
+> focuses on your courses played and your overall golf history.
 
-NJ Golf Journey focuses on **which courses you have played and your overall round results**. It does not replace a hole-by-hole scoring app. If you want hole-by-hole statistics, continue using a dedicated golf scoring app alongside this tracker.
+## Main sections
 
-Nine-hole and 18-hole rounds are analyzed separately. Scores from older rounds without a saved par can still contribute to total-score statistics, but they cannot be used for score-relative-to-par calculations. Lower scores are better in score comparisons.
+### Dashboard
 
-## Getting started
+Your home page for overall progress, recent rounds, course completion,
+county progress, milestones, and the New Jersey course map.
 
-1. Open the live app using the link above once it is published.
-2. Visit **Courses** to browse courses and mark courses you have played.
-3. Use either round-entry option to record a round. Enter the total score and the correct par for that round.
-4. Visit **Dashboard**, **Performance**, and **Achievements** to follow your progress.
-5. Visit **Help & Guide** whenever you need an explanation of a section or statistic.
-6. Use **Backup & Export** periodically to save a copy of your data.
+### Courses
 
-## Where your data is stored
+Browse the New Jersey course directory, filter and discover courses, and
+see which courses you've already played.
 
-The app currently saves tracker information in the browser's local storage on the device and browser where you use it. It is not automatically synced between devices or browsers. Clearing browser site data can remove locally saved information. Export a backup regularly and keep it somewhere safe.
+### Course profiles
 
-Restoring a backup replaces the played-course selections and round history in the browser with the data contained in that backup. Make a fresh export before restoring if you want to preserve the current state.
+Open a course to review your visits and course-specific performance,
+including round history and score comparisons when the required
+information is available.
 
-The **Reset My Tracker** control in Backup & Export clears the golfer name, saved rounds, and played-course progress after a confirmation prompt. It does not delete the built-in New Jersey course directory. Export a backup first if you may want to recover your data.
+### Rounds
 
-## Project files
+View your round history and add a round. You can enter a round from a
+course profile or from the Rounds section.
 
-- `index.html` — the single-page golf tracker application.
-- `README.md` — this project guide.
+Round details can include: - Date - Course - 9 or 18 holes - Total
+score - Tees, when known - Course par - Optional notes
 
-## Publishing with GitHub Pages
+### Performance
 
-This project is published as a GitHub Pages site from the repository. To publish an update, replace `index.html` with the updated app file, commit the change to the publishing branch, and allow GitHub Pages to deploy it.
+Review overall scoring trends, averages, course comparisons, and
+personal records. Score-versus-par statistics depend on having a par
+value recorded for the round.
 
-After renaming the repository from `nj-golf-tracker` to `nj-golf-journey`, confirm the Pages settings and verify the new public URL. Update any links or bookmarks that point to the old address.
+### Achievements & milestones
 
-## Important note
+Follow course-played milestones and your progress toward completing the
+New Jersey course directory.
 
-Course lists, course details, and available features may be updated as the project evolves. Always verify course information with the course before making a tee time or travel plans.
+### Backup & Export
 
----
+Export your tracker data, restore a tracker backup, import an 18Birdies
+history archive, and review imported rounds that are missing par
+information.
 
-Made for the journey of playing New Jersey golf, one course at a time.
+### Help & Guide
+
+Use the in-app guide for explanations of the dashboard, course tracking,
+round entry, statistics, and backup tools.
+
+## Importing 18Birdies history
+
+The **Import 18Birdies History** tool accepts an 18Birdies JSON archive.
+
+The importer: 1. Reads the rounds and played-club information from the
+archive. 2. Matches course names to the NJ Golf Journey course
+directory. 3. Lets you manually match unmatched course names or skip
+them. 4. Adds matched rounds and played courses while preserving
+existing tracker entries. 5. Uses each 18Birdies round's unique ID to
+recognize rounds already imported, so importing the same archive again
+does not add those same rounds a second time.
+
+Only courses matched to the New Jersey directory are imported into the
+NJ course tracker. Courses outside New Jersey can be skipped.
+
+### Missing par information
+
+18Birdies archive data may not include course par. NJ Golf Journey does
+**not** guess missing par values.
+
+Use **Review Imported Rounds Missing Par** in Backup & Export to add the
+correct par: - Apply a par value to a group of rounds at the same course
+and hole count. - Adjust an individual round when it used a different
+layout. - Use the course scorecard to verify the correct par before
+saving.
+
+Rounds without par still contribute to total-score statistics, but they
+are excluded from score-versus-par calculations until par is entered.
+
+## Saving and backing up your data
+
+NJ Golf Journey stores tracker data in your browser on the device where
+you use it. It does not automatically synchronize data between your
+phone and computer.
+
+**Recommended:** Export a backup regularly, especially before clearing
+browser data or changing devices.
+
+-   **Export:** Save a JSON backup of your tracker.
+-   **Restore:** Load a previously exported NJ Golf Journey backup.
+    Restore replaces the tracker data currently stored in that browser;
+    it is not a merge.
+-   **18Birdies import:** This is a separate import workflow that merges
+    matched 18Birdies rounds and played courses into your existing
+    tracker.
+
+Keep a copy of your backup file somewhere safe. A backup stored only on
+one device may be lost if that device or its browser data is lost.
+
+## Resetting your tracker
+
+The Reset My Tracker action is confirmation-protected. It clears your
+personal tracker information, such as rounds and played-course
+selections, while retaining the New Jersey course directory.
+
+Use it carefully and export a backup first if you may want to keep your
+data.
+
+## Technology
+
+-   HTML, CSS, and JavaScript
+-   Browser-based storage
+-   GitHub repository and GitHub Pages hosting
+
+The app is designed to run as a static website; no account or
+server-side database is required for the core tracker.
+
+## Running or publishing the project
+
+This project is hosted with GitHub Pages.
+
+To publish an update: 1. Open the `nj-golf-journey` repository on
+GitHub. 2. Replace or edit the site's `index.html` with the updated app
+file. 3. Commit the change to the branch configured for GitHub Pages. 4.
+Wait for GitHub Pages to publish the update, then refresh the live site.
+
+The public site URL is:
+
+https://geolalocura.github.io/nj-golf-journey/
+
+## Project goals
+
+NJ Golf Journey is intended to make it easy to: - See how much of New
+Jersey's public golf scene you've explored. - Keep a reliable history of
+courses and rounds. - Compare your results across courses and over
+time. - Discover the next course to play. - Preserve your golf journey
+with backups and historical imports.
+
+Suggestions and bug reports are welcome through the repository's GitHub
+Issues page.
