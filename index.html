@@ -688,7 +688,7 @@
         <div class="nj-18birdies-copy">
           <h3 id="njMissingParHeading">Review Imported Rounds Missing Par</h3>
           <p>Assign course par to imported 18Birdies rounds so they can count toward score-versus-par statistics. Rounds are grouped by course and 9- or 18-hole format.</p>
-          <p class="nj-18birdies-note">Only imported rounds with missing par appear here. Bulk par applies to every missing-par 18Birdies round in that course and hole-count group; use individual edits when layouts differ.</p>
+          <p class="nj-18birdies-note">Only imported rounds with missing par appear here. To find par, check the course’s official website under “Scorecard” or “Course Information,” or use the scorecard you received at the course. Enter the total par for the exact 9- or 18-hole layout you played. For different nines or layouts, use individual edits rather than applying one par to the whole group. The “Find official scorecard” link opens a search for that course’s scorecard.</p>
         </div>
         <div id="njMissingParGroups" class="nj-missing-par-groups"></div>
         <p id="njMissingParStatus" class="nj-18birdies-result" aria-live="polite"></p>
@@ -2359,7 +2359,7 @@ window.addEventListener('DOMContentLoaded', function () {
   .nj-18birdies-summary{font-size:.84rem;color:#334155;line-height:1.55;margin-bottom:10px}.nj-18birdies-data-note{font-size:.76rem;color:#64748b;line-height:1.45;margin:0 0 10px}.nj-18birdies-mappings{display:grid;gap:8px;margin:10px 0 14px}
   .nj-18birdies-map-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr);gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:9px;padding:9px;font-size:.8rem}
   .nj-18birdies-map-row label{font-weight:600;color:#334155}.nj-18birdies-map-row select{width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#1e293b}
-  .nj-18birdies-result{font-size:.82rem;color:#166534;margin-top:9px}.nj-18birdies-result:empty{display:none}
+  .nj-18birdies-result{font-size:.84rem;color:#14532d;margin-top:12px;padding:11px 13px;background:#f0fdf4;border:1px solid #86efac;border-radius:9px;line-height:1.5}.nj-18birdies-result:empty{display:none}.nj-import-success{display:block;font-weight:700;margin-bottom:3px}.nj-scorecard-link{font-size:.76rem;font-weight:650;color:#166534;white-space:nowrap}.nj-missing-par-head{align-items:center}
   .nj-missing-par-groups{display:grid;gap:12px;margin-top:12px}.nj-missing-par-group{border:1px solid #dbe4e8;border-radius:10px;padding:12px}.nj-missing-par-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.nj-missing-par-head strong{color:#14532d}.nj-missing-par-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px}.nj-missing-par-controls input,.nj-missing-par-row input{width:84px;padding:7px;border:1px solid #cbd5e1;border-radius:7px}.nj-missing-par-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eef2f7;font-size:.8rem}.nj-missing-par-rounds{margin-top:10px}.nj-missing-par-rounds summary{cursor:pointer;color:#166534;font-size:.8rem;font-weight:650}.nj-missing-par-empty{padding:12px;background:#f0fdf4;border-radius:9px;color:#166534;font-size:.84rem}
   @media(max-width:600px){.nj-18birdies-map-row{grid-template-columns:1fr}.nj-18birdies-card .btn{max-width:100%;white-space:normal}.nj-missing-par-row{grid-template-columns:1fr auto}.nj-missing-par-row span{grid-column:1/-1}}
 </style>
@@ -2426,7 +2426,7 @@ window.addEventListener('DOMContentLoaded', function () {
   });
   mappingsHost.addEventListener('change',function(e){var select=e.target.closest('select[data-18b-club]');if(!select)return;mappingByClubId[select.getAttribute('data-18b-club')]=select.value;renderPreview();});
   importButton.addEventListener('click',function(){
-    if(!pending)return;var ids=existingSourceIds();var added=0,skipped=0,unmapped=0;var nextId=Date.now();
+    if(!pending)return;var ids=existingSourceIds();var added=0,skipped=0,unmapped=0;var nextId=Date.now();var playedBefore=playedIds.size;var matchedCourseIds=new Set();
     (pending.myData.activityData.rounds||[]).forEach(function(sourceRound,index){
       var extId=sourceId(sourceRound);if(!extId||ids[extId]){if(extId&&ids[extId])skipped++;return;}
       var courseId=mappedCourseId(clubIdOf(sourceRound));if(!courseId){unmapped++;return;}
@@ -2437,11 +2437,12 @@ window.addEventListener('DOMContentLoaded', function () {
       rounds.push({id:nextId++,courseId:courseId,date:date,score:gross,holes:holeCount+' Holes',par:null,tees:teeFromRound(sourceRound),yards:null,rating:null,slope:null,diff:null,notes:'Imported from 18Birdies',source:'18Birdies',sourceId:extId});
       ids[extId]=true;added++;
     });
-    clubRows.forEach(function(c){var cid=mappedCourseId(c.id);if(cid)playedIds.add(Number(cid));});
-    rounds.forEach(function(r){if(r.source==='18Birdies'&&r.courseId)playedIds.add(Number(r.courseId));});
+    clubRows.forEach(function(c){var cid=mappedCourseId(c.id);if(cid){matchedCourseIds.add(Number(cid));playedIds.add(Number(cid));}});
+    rounds.forEach(function(r){if(r.source==='18Birdies'&&r.courseId){matchedCourseIds.add(Number(r.courseId));playedIds.add(Number(r.courseId));}});
     savePlayed();saveRounds();updateStatsAndProgress();renderCourses();renderRounds();
-    var finalText='Import complete: '+added+' new rounds added, '+skipped+' previously imported rounds skipped, and '+unmapped+' rounds left out because their courses were not matched. '+playedIds.size+' courses are now marked played.';
-    result.textContent=finalText;summary.innerHTML='<strong>'+finalText+'</strong>';mappingsHost.innerHTML='';importButton.disabled=true;importButton.textContent='Import Complete';
+    var newlyMarked=Math.max(0,playedIds.size-playedBefore);var matchedTotal=matchedCourseIds.size;
+    var finalText='Import complete! '+added+' new rounds added; '+skipped+' previously imported rounds safely skipped; '+unmapped+' rounds left out because their courses were not matched. '+newlyMarked+' courses newly marked as played ('+matchedTotal+' matched NJ courses in this archive).';
+    result.innerHTML='<span class="nj-import-success">✓ Import completed successfully</span>'+finalText;summary.innerHTML='<strong>'+finalText+'</strong>';mappingsHost.innerHTML='';importButton.disabled=true;importButton.textContent='Import Complete';
     if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();
   });
 })();
@@ -2466,7 +2467,8 @@ window.addEventListener('DOMContentLoaded', function () {
     Object.keys(groups).sort(function(a,b){return courseName(a.split('|')[0]).localeCompare(courseName(b.split('|')[0]))||Number(a.split('|')[1])-Number(b.split('|')[1]);}).forEach(function(k){
       var rs=groups[k],parts=k.split('|'),cid=Number(parts[0]),h=Number(parts[1]);
       var box=document.createElement('section');box.className='nj-missing-par-group';
-      var html='<div class="nj-missing-par-head"><strong>'+safe(courseName(cid))+' · '+h+' holes</strong><span class="nj-18birdies-note">'+rs.length+' round'+(rs.length===1?'':'s')+' missing par</span></div>';
+      var course=COURSES.find(function(c){return Number(c.id)===cid;})||{};var searchText=(course.name||courseName(cid))+' '+(course.city||'New Jersey')+' official scorecard';var scorecardUrl='https://www.google.com/search?q='+encodeURIComponent(searchText);
+      var html='<div class="nj-missing-par-head"><strong>'+safe(courseName(cid))+' · '+h+' holes</strong><span class="nj-18birdies-note">'+rs.length+' round'+(rs.length===1?'':'s')+' missing par</span><a class="nj-scorecard-link" href="'+scorecardUrl+'" target="_blank" rel="noopener noreferrer">Find official scorecard ↗</a></div>';
       html+='<div class="nj-missing-par-controls"><label>Set par for this group <input type="number" min="20" max="90" step="1" data-group-par="'+safe(k)+'" placeholder="e.g. '+(h===18?'72':'36')+'"></label><button type="button" class="btn btn-primary" data-apply-group="'+safe(k)+'">Apply to all '+rs.length+'</button></div>';
       html+='<details class="nj-missing-par-rounds"><summary>Edit rounds individually</summary>';
       rs.slice().sort(function(a,b){return String(a.date||'').localeCompare(String(b.date||''));}).forEach(function(r){html+='<div class="nj-missing-par-row"><span>'+safe(r.date||'Date unknown')+' · '+safe(r.score)+' strokes · '+safe(r.tees||'Tees not recorded')+'</span><label>Par <input type="number" min="20" max="90" step="1" value="" data-round-par="'+safe(r.id)+'" placeholder="Par"></label><button type="button" class="btn" data-save-round-par="'+safe(r.id)+'">Save</button></div>';});
