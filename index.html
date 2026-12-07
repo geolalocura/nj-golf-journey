@@ -488,6 +488,11 @@
         <div class="stat-value" id="statRounds">0</div>
         <div class="stat-sub" id="statAvgScore">Avg Score: —</div>
       </div>
+      <div class="stat-card">
+        <div class="stat-label">18Birdies Handicap</div>
+        <div class="stat-value" id="statHcp">—</div>
+        <div class="stat-sub" id="statHcpSub">Import your 18Birdies history</div>
+      </div>
       <div class="stat-card dashboard-next-stat">
         <div class="stat-label">Next Course Milestone</div>
         <div class="stat-value" id="dashboardNextMilestone">5 courses</div>
@@ -720,7 +725,7 @@
         <li><strong>Course comparison:</strong> comparisons use rounds at the same course and the same number of holes where applicable. A lower score is better.</li>
         <li><strong>Best score:</strong> your lowest saved total score for the selected course or round group.</li>
         <li><strong>9-hole and 18-hole averages:</strong> shown separately so different round lengths are not mixed together.</li>
-      </ul><p class="nj-help-callout">NJ Golf Journey does not calculate an official handicap index. For hole-by-hole scoring and handicap tracking, continue using your preferred golf app.</p></section>
+      </ul><p class="nj-help-callout">NJ Golf Journey does not calculate an official USGA Handicap Index. When you import 18Birdies history, your latest 18Birdies-reported handicap is displayed for reference; continue using your preferred golf app for official handicap tracking and hole-by-hole scoring.</p></section>
       <section class="nj-help-card nj-help-wide"><h3>Your data and privacy</h3><p>Your entries are saved in this browser on this device. They do not automatically sync to another computer, browser, or phone. Clearing browser site data or changing devices can make local records unavailable, so download a JSON backup regularly. Restoring a backup replaces the current played-course selections and round history with the data in that backup.</p></section>
     </div>
   </div>
@@ -916,6 +921,18 @@
       localStorage.setItem(STORAGE_ROUNDS, JSON.stringify(rounds));
     }
 
+    function latestReportedHandicap() {
+      return rounds.filter(r => r.reportedHandicap !== null && r.reportedHandicap !== undefined && Number.isFinite(Number(r.reportedHandicap)))
+        .slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0] || null;
+    }
+    function updateReportedHandicapDisplay() {
+      const value = document.getElementById("statHcp");
+      const sub = document.getElementById("statHcpSub");
+      const latest = latestReportedHandicap();
+      if (value) value.textContent = latest ? Number(latest.reportedHandicap).toFixed(1) : "—";
+      if (sub) sub.textContent = latest ? "18Birdies · " + latest.date : "No 18Birdies handicap imported";
+    }
+
     const map = L.map("map", { scrollWheelZoom: false }).setView([40.15, -74.65], 8);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors"
@@ -989,11 +1006,8 @@
         document.getElementById("statAvgScore").textContent = "Avg Score: —";
       }
 
-      // Do not display a fabricated handicap index. A valid index needs a
-      // properly maintained set of eligible score differentials and adjustments.
-      document.getElementById("statHcp").textContent = "—";
-      const hcpSub = document.getElementById("statHcpSub");
-      if (hcpSub) hcpSub.textContent = "Not calculated yet";
+      // Display the latest handicap reported by 18Birdies, not a fabricated USGA index.
+      updateReportedHandicapDisplay();
 
       renderCountyBreakdown();
     }
@@ -1414,24 +1428,21 @@ window.addEventListener('DOMContentLoaded', function () {
       host.id = "njHcpChartWrap";
       panel.insertBefore(host, panel.firstChild);
     }
-    host.innerHTML = '<div style="font-weight:700;font-size:.95rem;margin-bottom:.35rem;">Handicap Index Improvement Trend</div>';
+    host.innerHTML = '<div style="font-weight:700;font-size:.95rem;margin-bottom:.35rem;">18Birdies Reported Handicap History</div>';
     var valid = rounds.filter(function (r) {
-      return r.diff !== null && r.diff !== undefined && !isNaN(Number(r.diff));
-    }).slice().reverse();
+      return r.reportedHandicap !== null && r.reportedHandicap !== undefined && Number.isFinite(Number(r.reportedHandicap));
+    }).slice().sort(function (a, b) { return String(a.date || "").localeCompare(String(b.date || "")); });
 
     if (!valid.length) {
-      host.innerHTML += '<div style="font-size:.82rem;color:#64748b;">Log rounds on any scorecard to plot your USGA Handicap trend line.</div>';
+      host.innerHTML += '<div style="font-size:.82rem;color:#64748b;">Import your 18Birdies round history to see your reported handicap trend here. This is not an official USGA Handicap Index.</div>';
       return;
     }
 
     var points = [];
-    var running = [];
     valid.forEach(function (round, index) {
-      running.push(Number(round.diff));
-      var best = running.slice().sort(function (a, b) { return a - b; }).slice(0, Math.min(8, running.length));
       points.push({
         label: (round.date || "R" + (index + 1)).slice(5),
-        value: +(best.reduce(function (a, b) { return a + b; }, 0) / best.length * 0.96).toFixed(1)
+        value: Number(round.reportedHandicap).toFixed(1) * 1
       });
     });
 
@@ -1482,6 +1493,9 @@ window.addEventListener('DOMContentLoaded', function () {
       svg.append(dot, valueText, labelText);
     });
     host.appendChild(svg);
+    var note = el("div", "font-size:.72rem;color:#64748b;margin-top:.35rem;");
+    note.textContent = "Values are reported by 18Birdies for each round; they are not an official USGA Handicap Index.";
+    host.appendChild(note);
   }
 
   function buildLoggerAndHistory(card, course) {
@@ -1789,12 +1803,11 @@ window.addEventListener('DOMContentLoaded', function () {
         : "Avg Score: —";
     }
     if (statHandicap) {
-      var differentials = rounds.filter(function (round) {
-        return round.diff !== null && round.diff !== undefined && !isNaN(Number(round.diff));
-      }).map(function (round) { return Number(round.diff); }).sort(function (a, b) { return a - b; });
-      statHandicap.textContent = differentials.length
-        ? (differentials.slice(0, Math.min(8, differentials.length)).reduce(function (sum, diff) { return sum + diff; }, 0) / Math.min(8, differentials.length) * .96).toFixed(1)
-        : "—";
+      var latestReported = rounds.filter(function (round) { return round.reportedHandicap !== null && round.reportedHandicap !== undefined && Number.isFinite(Number(round.reportedHandicap)); })
+        .slice().sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); })[0];
+      statHandicap.textContent = latestReported ? Number(latestReported.reportedHandicap).toFixed(1) : "—";
+      var handicapSub = document.getElementById("statHcpSub");
+      if (handicapSub) handicapSub.textContent = latestReported ? "18Birdies · " + latestReported.date : "No 18Birdies handicap imported";
     }
 
     var countyGrid = document.getElementById("countyGrid");
@@ -2390,7 +2403,21 @@ window.addEventListener('DOMContentLoaded', function () {
   function teeFromRound(round){var counts={};(round.shotEntries||[]).forEach(function(entry){var tee=String(entry.teeName||'').trim();if(tee)counts[tee]=(counts[tee]||0)+1;});var names=Object.keys(counts).sort(function(a,b){return counts[b]-counts[a];});return names[0]||'Not recorded';}
   function roundHoles(round){var n=Array.isArray(round.holeStrokes)?round.holeStrokes.length:0;return n>=18?18:n>=9?9:18;}
   function sourceId(round){return String(round.id||'');}
-  function existingSourceIds(){var ids={};(rounds||[]).forEach(function(r){if(r.source==='18Birdies'&&r.sourceId)ids[String(r.sourceId)]=true;});return ids;}
+  var crystalSpringsClubId='97e3c0a0-86ac-11e4-8c28-020000005b00';
+  var crystalSpringsDateCourses={'2026-04-10':52,'2026-08-09':50,'2026-11-15':54,'2026-11-29':55};
+  function courseOverrideForRound(sourceRound){
+    if(clubIdOf(sourceRound)!==crystalSpringsClubId)return null;
+    var date=dateFromTimestamp(sourceRound.timestamp);
+    var holes=roundHoles(sourceRound);
+    var courseId=crystalSpringsDateCourses[date];
+    if(!courseId)return null;
+    if(date==='2026-11-29'&&holes!==9)return null;
+    if(date!=='2026-11-29'&&holes!==18)return null;
+    return courseId;
+  }
+  function reportedHandicapOf(sourceRound){var n=Number(sourceRound&&sourceRound.roundHandicap);return sourceRound&&sourceRound.roundHandicap!==null&&sourceRound.roundHandicap!==undefined&&String(sourceRound.roundHandicap).trim()!==''&&Number.isFinite(n)?n:null;}
+  function existingSourceRoundMap(){var ids={};(rounds||[]).forEach(function(r){if(r.source==='18Birdies'&&r.sourceId)ids[String(r.sourceId)]=r;});return ids;}
+  function existingSourceIds(){var ids={};var map=existingSourceRoundMap();Object.keys(map).forEach(function(id){ids[id]=true;});return ids;}
   function courseOptions(selected){var html='<option value="">Skip / not in NJ directory</option>';COURSES.slice().sort(function(a,b){return a.name.localeCompare(b.name);}).forEach(function(c){html+='<option value="'+c.id+'"'+(Number(selected)===Number(c.id)?' selected':'')+'>'+c.name+' — '+c.city+'</option>';});return html;}
   function makeClubRows(data){
     var clubs=(data.myData.clubData&&data.myData.clubData.playedClubs)||[];
@@ -2402,21 +2429,24 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   function mappedCourseId(clubId){var row=clubRows.find(function(c){return c.id===String(clubId);});if(!row)return null;var value=mappingByClubId[row.id];return value?Number(value):row.courseId;}
   function getStats(){
-    var all=pending.myData.activityData.rounds||[];var ids=existingSourceIds();var newCount=0,duplicateCount=0,unmappedRounds=0,valid=0;
-    all.forEach(function(r){if(!sourceId(r)||!(Number(r.strokes)>0||Array.isArray(r.holeStrokes))||!dateFromTimestamp(r.timestamp)){return;}valid++;var cid=clubIdOf(r),courseId=mappedCourseId(cid);if(!courseId){unmappedRounds++;return;}if(ids[sourceId(r)])duplicateCount++;else newCount++;});
-    var mappedPlayed=0,unmappedClubs=0,coursesToMark=0;var matchedIds={};
-    clubRows.forEach(function(c){var cid=mappedCourseId(c.id);if(cid){mappedPlayed++;matchedIds[Number(cid)]=true;if(!playedIds.has(Number(cid)))coursesToMark++;}else unmappedClubs++;});
-    return {total:all.length,valid:valid,newCount:newCount,duplicateCount:duplicateCount,unmappedRounds:unmappedRounds,mappedPlayed:mappedPlayed,unmappedClubs:unmappedClubs,coursesToMark:coursesToMark};
+    var all=pending.myData.activityData.rounds||[];var existing=existingSourceRoundMap();var newCount=0,duplicateCount=0,correctionCount=0,unmappedRounds=0,valid=0;
+    all.forEach(function(r){if(!sourceId(r)||!(Number(r.strokes)>0||Array.isArray(r.holeStrokes))||!dateFromTimestamp(r.timestamp)){return;}valid++;var cid=clubIdOf(r);var courseId=courseOverrideForRound(r)||mappedCourseId(cid);if(!courseId){unmappedRounds++;return;}var prior=existing[sourceId(r)];if(prior){duplicateCount++;var incomingHcp=reportedHandicapOf(r);if(Number(prior.courseId)!==Number(courseId)||(incomingHcp!==null&&Number(prior.reportedHandicap)!==incomingHcp))correctionCount++;}else newCount++;});
+    var matched={};clubRows.forEach(function(c){var cid=mappedCourseId(c.id);if(cid)matched[Number(cid)]=true;});
+    all.forEach(function(r){var override=courseOverrideForRound(r);if(override)matched[Number(override)]=true;});
+    var matchedPlayed=Object.keys(matched).length,unmappedClubs=0,coursesToMark=0;
+    clubRows.forEach(function(c){if(!mappedCourseId(c.id))unmappedClubs++;});
+    Object.keys(matched).forEach(function(id){if(!playedIds.has(Number(id)))coursesToMark++;});
+    return {total:all.length,valid:valid,newCount:newCount,duplicateCount:duplicateCount,correctionCount:correctionCount,unmappedRounds:unmappedRounds,mappedPlayed:matchedPlayed,unmappedClubs:unmappedClubs,coursesToMark:coursesToMark};
   }
   function renderPreview(){
     if(!pending)return;var st=getStats();
-    summary.innerHTML='<strong>'+st.total+' rounds found</strong> in this 18Birdies archive.<br>'+st.newCount+' new rounds ready to add · '+st.duplicateCount+' already imported and will be skipped · '+st.unmappedRounds+' rounds currently have no matched NJ course.<br>'+st.mappedPlayed+' played courses matched to your NJ directory · '+st.unmappedClubs+' course names need a match or can be skipped.<p class="nj-18birdies-data-note">Round totals use the export’s strokes value, which matches the sum of its per-hole stroke counts. The archive does not include course par, so imported rounds will count toward total-score statistics but not score-vs-par statistics. No par values are guessed.</p>';
+    summary.innerHTML='<strong>'+st.total+' rounds found</strong> in this 18Birdies archive.<br>'+st.newCount+' new rounds ready to add · '+st.correctionCount+' previously imported rounds can be corrected/updated · '+(st.duplicateCount-st.correctionCount)+' already imported and unchanged · '+st.unmappedRounds+' rounds currently have no matched NJ course.<br>'+st.mappedPlayed+' played courses matched to your NJ directory · '+st.unmappedClubs+' course names need a match or can be skipped.<p class="nj-18birdies-data-note">Round totals use the export’s strokes value, which matches the sum of its per-hole stroke counts. The archive does not include course par, so imported rounds will count toward total-score statistics but not score-vs-par statistics. No par values are guessed.</p>';
     mappingsHost.innerHTML='';
     var unmatched=clubRows.filter(function(c){return !c.courseId&&!mappingByClubId[c.id];});
     if(unmatched.length){var heading=document.createElement('div');heading.className='performance-note';heading.textContent='Match any courses that belong to your New Jersey directory. Leave out-of-state or unlisted courses set to Skip.';mappingsHost.appendChild(heading);}
     unmatched.forEach(function(c){var row=document.createElement('div');row.className='nj-18birdies-map-row';var label=document.createElement('label');label.textContent=c.name+(c.roundCount?' · '+c.roundCount+' rounds':'');var select=document.createElement('select');select.setAttribute('data-18b-club',c.id);select.innerHTML=courseOptions(mappingByClubId[c.id]);row.appendChild(label);row.appendChild(select);mappingsHost.appendChild(row);});
-    importButton.disabled=st.newCount===0&&st.coursesToMark===0;
-    if(st.newCount>0)importButton.textContent='Import '+st.newCount+' New Rounds';
+    importButton.disabled=st.newCount===0&&st.coursesToMark===0&&st.correctionCount===0;
+    if(st.newCount>0||st.correctionCount>0)importButton.textContent='Import / Update '+st.newCount+' New · '+st.correctionCount+' Existing';
     else if(st.coursesToMark>0)importButton.textContent='Mark '+st.coursesToMark+' Matched Courses as Played';
     else importButton.textContent='Already Imported — Nothing New';
   }
@@ -2430,16 +2460,22 @@ window.addEventListener('DOMContentLoaded', function () {
   });
   mappingsHost.addEventListener('change',function(e){var select=e.target.closest('select[data-18b-club]');if(!select)return;mappingByClubId[select.getAttribute('data-18b-club')]=select.value;renderPreview();});
   importButton.addEventListener('click',function(){
-    if(!pending)return;var ids=existingSourceIds();var added=0,skipped=0,unmapped=0;var nextId=Date.now();var playedBefore=playedIds.size;var matchedCourseIds=new Set();
-    (pending.myData.activityData.rounds||[]).forEach(function(sourceRound,index){
-      var extId=sourceId(sourceRound);if(!extId||ids[extId]){if(extId&&ids[extId])skipped++;return;}
-      var courseId=mappedCourseId(clubIdOf(sourceRound));if(!courseId){unmapped++;return;}
+    if(!pending)return;var existing=existingSourceRoundMap();var added=0,updated=0,skipped=0,unmapped=0;var nextId=Date.now();var playedBefore=playedIds.size;var matchedCourseIds=new Set();
+    (pending.myData.activityData.rounds||[]).forEach(function(sourceRound){
+      var extId=sourceId(sourceRound);if(!extId){return;}
+      var courseId=courseOverrideForRound(sourceRound)||mappedCourseId(clubIdOf(sourceRound));if(!courseId){unmapped++;return;}
       var date=dateFromTimestamp(sourceRound.timestamp);var holeCount=roundHoles(sourceRound);var gross=Number(sourceRound.strokes);
       if(!(gross>0)&&Array.isArray(sourceRound.holeStrokes))gross=sourceRound.holeStrokes.reduce(function(a,b){return a+Number(b||0);},0);
       if(!date||!(gross>0))return;
-      while(rounds.some(function(r){return Number(r.id)===nextId;}))nextId++;
-      rounds.push({id:nextId++,courseId:courseId,date:date,score:gross,holes:holeCount+' Holes',par:null,tees:teeFromRound(sourceRound),yards:null,rating:null,slope:null,diff:null,notes:'Imported from 18Birdies',source:'18Birdies',sourceId:extId});
-      ids[extId]=true;added++;
+      var hcp=reportedHandicapOf(sourceRound);var prior=existing[extId];
+      if(prior){var changed=false;if(Number(prior.courseId)!==Number(courseId)){prior.courseId=Number(courseId);changed=true;}if(hcp!==null&&Number(prior.reportedHandicap)!==hcp){prior.reportedHandicap=hcp;changed=true;}if(changed)updated++;else skipped++;}
+      else{
+        while(rounds.some(function(r){return Number(r.id)===nextId;}))nextId++;
+        var imported={id:nextId++,courseId:Number(courseId),date:date,score:gross,holes:holeCount+' Holes',par:null,tees:teeFromRound(sourceRound),yards:null,rating:null,slope:null,diff:null,notes:'Imported from 18Birdies',source:'18Birdies',sourceId:extId};
+        if(hcp!==null)imported.reportedHandicap=hcp;
+        rounds.push(imported);existing[extId]=imported;added++;
+      }
+      matchedCourseIds.add(Number(courseId));playedIds.add(Number(courseId));
     });
     clubRows.forEach(function(c){var cid=mappedCourseId(c.id);if(cid){matchedCourseIds.add(Number(cid));playedIds.add(Number(cid));}});
     rounds.forEach(function(r){if(r.source==='18Birdies'&&r.courseId){matchedCourseIds.add(Number(r.courseId));playedIds.add(Number(r.courseId));}});
@@ -2447,11 +2483,11 @@ window.addEventListener('DOMContentLoaded', function () {
     // optional UI refreshes so a rendering error cannot hide the success notice.
     savePlayed();saveRounds();
     var newlyMarked=Math.max(0,playedIds.size-playedBefore);var matchedTotal=matchedCourseIds.size;
-    var finalText='Import complete: '+added+' new rounds added; '+skipped+' previously imported rounds skipped; '+newlyMarked+' courses newly marked as played ('+matchedTotal+' matched NJ courses in this archive); '+unmapped+' rounds skipped because their courses were not matched.';
+    var finalText='Import complete: '+added+' new rounds added; '+updated+' existing rounds corrected/updated; '+skipped+' already-correct rounds skipped; '+newlyMarked+' courses newly marked as played ('+matchedTotal+' matched NJ courses in this archive); '+unmapped+' rounds skipped because their courses were not matched.';
     result.setAttribute('role','alert');
     result.innerHTML='<span class="nj-import-success">✓ Import completed successfully</span>'+finalText;
     summary.innerHTML='<strong>'+finalText+'</strong>';mappingsHost.innerHTML='';importButton.disabled=true;importButton.textContent='Import Complete';
-    window.alert('18Birdies import completed successfully!\n\n'+added+' new rounds imported\n'+skipped+' previously imported rounds skipped\n'+newlyMarked+' courses newly marked as played\n'+unmapped+' rounds skipped because their courses were not matched.');
+    window.alert('18Birdies import completed successfully!\n\n'+added+' new rounds imported\n'+updated+' existing rounds corrected/updated\n'+skipped+' already-correct rounds skipped\n'+newlyMarked+' courses newly marked as played\n'+unmapped+' rounds skipped because their courses were not matched.');
     // Refresh each part independently. A failure in course/performance rendering
     // must not prevent the Missing Par list from reading the newly saved rounds.
     [
