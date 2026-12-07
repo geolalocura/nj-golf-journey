@@ -475,8 +475,8 @@
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-label">Courses Played</div>
-        <div class="stat-value" id="statPlayed">0 / 142</div>
-        <div class="stat-sub" id="statRemaining">142 remaining</div>
+        <div class="stat-value" id="statPlayed">0 / 144</div>
+        <div class="stat-sub" id="statRemaining">144 remaining</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Completion</div>
@@ -498,7 +498,7 @@
     <h3 class="dashboard-section-title">Your statewide progress</h3>
     <div class="progress-card">
       <div class="progress-top">
-        <span id="progressLabel">Overall NJ Progress: 0 of 142 Courses (0%)</span>
+        <span id="progressLabel">Overall NJ Progress: 0 of 144 Courses (0%)</span>
         <button class="county-toggle-btn" id="toggleCountyBtn" type="button">Show County Breakdown (21)</button>
       </div>
       <div class="progress-bar-bg">
@@ -869,7 +869,9 @@
       "139|Shore Gate Golf Club|Ocean View|Cape May|Shore|18|39.1845|-74.7312|0",
       "140|Avalon Golf Club|Cape May Court House|Cape May|Shore|18|39.1045|-74.7812|0",
       "141|Heritage Links Golf Club|Cape May Court House|Cape May|Shore|9|39.0745|-74.8112|0",
-      "142|Laguna Oaks Golf Course|Cape May Court House|Cape May|Shore|9|39.0889|-74.8212|0"
+      "142|Laguna Oaks Golf Course|Cape May Court House|Cape May|Shore|9|39.0889|-74.8212|0",
+      "143|Fox Hollow Golf Club|Branchburg|Somerset|Central|18|40.5960|-74.6940|0",
+      "144|Cranbury Golf Club|West Windsor|Mercer|Central|18|40.3130|-74.6100|0"
     ];
 
     const COURSES = RAW_COURSES.map(row => {
@@ -2147,7 +2149,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function achievement(icon,title,desc,unlocked,progress){return '<article class="nj-achievement '+(unlocked?'unlocked':'')+'"><div class="nj-achievement-icon">'+icon+'</div><div><strong>'+title+'</strong><p>'+desc+'</p>'+(progress?'<p>'+progress+'</p>':'')+'<div class="nj-achievement-status">'+(unlocked?'Unlocked':'Not yet unlocked')+'</div></div></article>';}
   function render(){
     var played=playedSet(),rs=roundList().filter(function(r){return Number(r.score)>0;});
-    var count=played.size,total=courseList().length||142,pct=Math.min(100,Math.round(count/total*100));
+    var count=played.size,total=courseList().length||144,pct=Math.min(100,Math.round(count/total*100));
     var prog=document.getElementById('njAchievementProgress'),cm=document.getElementById('njCourseMilestones'),ra=document.getElementById('njRoundAchievements');
     if(!prog||!cm||!ra)return;
     prog.innerHTML='<div class="nj-achievement-progress-top"><span>Garden State course quest</span><span>'+count+' / '+total+' courses · '+pct+'%</span></div><div class="nj-achievement-track"><div class="nj-achievement-fill" style="width:'+pct+'%"></div></div>';
@@ -2254,7 +2256,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function courseName(round){var course=(typeof COURSES!=='undefined'?COURSES:[]).find(function(c){return Number(c.id)===Number(round.courseId);});return course?course.name:(round.courseName||round.course||'Golf round');}
   function render(){
     if(typeof COURSES==='undefined'||typeof playedIds==='undefined'||typeof rounds==='undefined')return;
-    var total=COURSES.length||142;
+    var total=COURSES.length||144;
     var count=COURSES.filter(function(c){return playedIds.has(Number(c.id));}).length;
     var milestones=[5,10,25,50,75,100,total].filter(function(n,i,a){return n<=total&&a.indexOf(n)===i;}).sort(function(a,b){return a-b;});
     var next=milestones.find(function(n){return n>count;});
@@ -2379,7 +2381,7 @@ window.addEventListener('DOMContentLoaded', function () {
   function norm(value){return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');}
   function courseForName(name){
     var n=norm(name);
-    var aliases={spookybrook:'spookybrookgolfcourse',ballyowen:'ballyowengolfclub'};
+    var aliases={spookybrook:'spookybrookgolfcourse',ballyowen:'ballyowengolfclub',knollcountryclub:'knobhillgolfclub',knollhillgolfclub:'knobhillgolfclub'};
     var target=aliases[n]||n;
     return COURSES.find(function(c){return norm(c.name)===target;})||null;
   }
