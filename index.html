@@ -489,9 +489,9 @@
         <div class="stat-sub" id="statAvgScore">Avg Score: —</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">18Birdies Handicap</div>
+        <div class="stat-label">Estimated Handicap</div>
         <div class="stat-value" id="statHcp">—</div>
-        <div class="stat-sub" id="statHcpSub">Import your 18Birdies history</div>
+        <div class="stat-sub" id="statHcpSub">Needs eligible rated rounds</div>
       </div>
       <div class="stat-card dashboard-next-stat">
         <div class="stat-label">Next Course Milestone</div>
@@ -603,11 +603,11 @@
               <input type="number" id="roundYards" min="1000" max="8000" placeholder="e.g. 6250" />
             </div>
             <div class="field">
-              <label>Course Rating (opt.)</label>
+              <label>Course Rating (for handicap estimate)</label>
               <input type="number" step="0.1" id="roundRating" placeholder="e.g. 70.4" />
             </div>
             <div class="field">
-              <label>Slope Rating (opt.)</label>
+              <label>Slope Rating (for handicap estimate)</label>
               <input type="number" id="roundSlope" min="55" max="155" placeholder="e.g. 124" />
             </div>
             <div class="field">
@@ -615,6 +615,7 @@
               <input type="text" id="roundNotes" placeholder="Windy, great greens..." />
             </div>
           </div>
+          <p class="performance-note" style="margin:.65rem 0 0;">Course rating and slope are optional. If you enter both from the tee scorecard, NJ Golf Journey can use that round toward its unofficial handicap estimate. You do not need to calculate anything yourself.</p>
           <div style="margin-top:0.9rem;">
             <button type="submit" class="btn btn-primary">Save Round</button>
           </div>
@@ -638,7 +639,15 @@
     <div class="panel" id="panel-performance">
       <div class="form-card nj-stage3">
         <h3 style="font-size:1.08rem;color:var(--primary);">Performance Center</h3>
-        <p class="performance-note">Your scoring overview, course rankings, personal records, and progress over time. Lower scores and lower scores relative to par are better. 9-hole and 18-hole rounds are analyzed separately.</p>
+        <p class="performance-note">Your scoring overview, course rankings, personal records, and progress over time. Use the year filter to focus the analytics without changing your all-time course progress.</p>
+        <div class="nj-year-filter-row" style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin:.8rem 0 1rem;">
+          <label for="njPerformanceYearFilter" style="font-weight:700;color:#334155;">Show year</label>
+          <select id="njPerformanceYearFilter" style="padding:.55rem .7rem;border:1px solid #cbd5e1;border-radius:8px;background:#fff;min-width:145px;"><option value="ALL">All Years</option></select>
+          <span class="performance-note" style="margin:0;">Applies to scoring charts, rankings, records, and handicap history.</span>
+        </div>
+        <h3 class="nj-analytics-heading">Handicap overview</h3>
+        <div id="njEstimatedHandicapCard" class="nj-analytics-card"></div>
+        <div id="njHcpChartWrap" class="nj-analytics-card"></div>
         <h3 class="nj-analytics-heading">Scoring overview</h3>
         <div id="njPerformanceSummary" class="performance-grid"></div>
         <h3 class="nj-analytics-heading">Scoring trends</h3>
@@ -925,6 +934,21 @@
       return rounds.filter(r => r.reportedHandicap !== null && r.reportedHandicap !== undefined && Number.isFinite(Number(r.reportedHandicap)))
         .slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0] || null;
     }
+    function calculateEstimatedHandicap(sourceRounds) {
+      // Informal estimate only: gross-score differentials from rated 18-hole rounds.
+      // This is not a WHS/USGA Handicap Index calculation (no hole-by-hole net-double-bogey adjustment/PCC).
+      var eligible = (sourceRounds || rounds).filter(function (r) {
+        return !/(^|\b)9\s*holes?/i.test(String(r.holes || "18 Holes")) &&
+          Number.isFinite(Number(r.diff)) && r.diff !== null && r.diff !== "" &&
+          r.ratingSlopeVerified === true && Number(r.rating) > 0 && Number(r.slope) > 0 && String(r.date || "");
+      }).slice().sort(function (a,b) { return String(b.date).localeCompare(String(a.date)); }).slice(0,20);
+      if (eligible.length < 3) return { value: null, count: eligible.length, needed: 3 - eligible.length };
+      var diffs = eligible.map(function (r) { return Number(r.diff); }).sort(function (a,b) { return a-b; });
+      var take = eligible.length >= 8 ? 8 : Math.min(3, diffs.length);
+      var selected = diffs.slice(0,take);
+      return { value: selected.reduce(function(a,b){return a+b;},0)/selected.length, count: eligible.length, used: take };
+    }
+
     function updateReportedHandicapDisplay() {
       const value = document.getElementById("statHcp");
       const sub = document.getElementById("statHcpSub");
@@ -1168,6 +1192,7 @@
         yards: yardsVal ? Number(yardsVal) : null,
         rating: ratingVal ? Number(ratingVal) : null,
         slope: slopeVal ? Number(slopeVal) : null,
+        ratingSlopeVerified: !!(ratingVal && slopeVal),
         diff,
         notes
       });
@@ -1420,21 +1445,16 @@ window.addEventListener('DOMContentLoaded', function () {
 
   function drawChart() {
     var host = document.getElementById("njHcpChartWrap");
-    if (!host) {
-      var courseSelect = document.getElementById("roundCourse");
-      var panel = courseSelect ? courseSelect.closest(".panel") : null;
-      if (!panel) return;
-      host = el("div", "background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;margin-bottom:1rem;");
-      host.id = "njHcpChartWrap";
-      panel.insertBefore(host, panel.firstChild);
-    }
+    if (!host) return;
+    var yearControl = document.getElementById("njPerformanceYearFilter");
+    var selectedYear = yearControl ? yearControl.value : "ALL";
     host.innerHTML = '<div style="font-weight:700;font-size:.95rem;margin-bottom:.35rem;">18Birdies Reported Handicap History</div>';
     var valid = rounds.filter(function (r) {
-      return r.reportedHandicap !== null && r.reportedHandicap !== undefined && Number.isFinite(Number(r.reportedHandicap));
+      return r.reportedHandicap !== null && r.reportedHandicap !== undefined && r.reportedHandicap !== "" && Number.isFinite(Number(r.reportedHandicap)) && (selectedYear === "ALL" || String(r.date || "").slice(0,4) === selectedYear);
     }).slice().sort(function (a, b) { return String(a.date || "").localeCompare(String(b.date || "")); });
 
     if (!valid.length) {
-      host.innerHTML += '<div style="font-size:.82rem;color:#64748b;">Import your 18Birdies round history to see your reported handicap trend here. This is not an official USGA Handicap Index.</div>';
+      host.innerHTML += '<div style="font-size:.82rem;color:#64748b;">No 18Birdies-reported handicap values for this selection. Manually logged rounds will not appear in this source history.</div>';
       return;
     }
 
@@ -1494,7 +1514,7 @@ window.addEventListener('DOMContentLoaded', function () {
     });
     host.appendChild(svg);
     var note = el("div", "font-size:.72rem;color:#64748b;margin-top:.35rem;");
-    note.textContent = "Values are reported by 18Birdies for each round; they are not an official USGA Handicap Index.";
+    note.textContent = "Values are imported from 18Birdies only. Manually logged rounds are kept separate; these values are not an official USGA Handicap Index.";
     host.appendChild(note);
   }
 
@@ -1584,10 +1604,10 @@ window.addEventListener('DOMContentLoaded', function () {
         return;
       }
       var isNine = holes.value === "9 Holes";
-      var courseRating = rating.value === "" ? (isNine ? 36 : 72) : Number(rating.value);
-      var courseSlope = slope.value === "" ? 113 : Number(slope.value);
-      if (!courseSlope || courseSlope < 1 || !isFinite(courseRating)) {
-        alert("Enter a valid course rating and slope.");
+      var courseRating = rating.value === "" ? null : Number(rating.value);
+      var courseSlope = slope.value === "" ? null : Number(slope.value);
+      if ((courseRating === null) !== (courseSlope === null) || (courseRating !== null && (!isFinite(courseRating) || courseRating <= 0 || !isFinite(courseSlope) || courseSlope < 1))) {
+        alert("Enter both a valid course rating and slope, or leave both blank. The round can still be saved without them.");
         return;
       }
       var round = {
@@ -1602,9 +1622,10 @@ window.addEventListener('DOMContentLoaded', function () {
         yards: yards.value ? Number(yards.value) : null,
         rating: courseRating,
         slope: courseSlope,
+        ratingSlopeVerified: courseRating !== null && courseSlope !== null,
         weather: weather.value,
         notes: notes.value.trim(),
-        diff: +(((numericScore - courseRating) * 113) / courseSlope).toFixed(1)
+        diff: courseRating !== null && courseSlope !== null ? +(((numericScore - courseRating) * 113) / courseSlope).toFixed(1) : null
       };
       rounds.unshift(round);
       playedIds.add(course.id);
@@ -1803,11 +1824,10 @@ window.addEventListener('DOMContentLoaded', function () {
         : "Avg Score: —";
     }
     if (statHandicap) {
-      var latestReported = rounds.filter(function (round) { return round.reportedHandicap !== null && round.reportedHandicap !== undefined && Number.isFinite(Number(round.reportedHandicap)); })
-        .slice().sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); })[0];
-      statHandicap.textContent = latestReported ? Number(latestReported.reportedHandicap).toFixed(1) : "—";
+      var estimate = calculateEstimatedHandicap(rounds);
+      statHandicap.textContent = estimate.value == null ? "—" : estimate.value.toFixed(1);
       var handicapSub = document.getElementById("statHcpSub");
-      if (handicapSub) handicapSub.textContent = latestReported ? "18Birdies · " + latestReported.date : "No 18Birdies handicap imported";
+      if (handicapSub) handicapSub.textContent = estimate.value == null ? (estimate.count + " eligible rated 18-hole rounds · need " + estimate.needed + " more") : ("Unofficial estimate · " + estimate.used + " best of latest " + estimate.count);
     }
 
     var countyGrid = document.getElementById("countyGrid");
@@ -1867,6 +1887,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
   installCountyToggle();
   addEnhancementStyles();
+  window.render18BirdiesHandicapChart = drawChart;
   document.addEventListener("click", function (event) {
     if (event.target.closest(".tab-btn")) setTimeout(drawChart, 50);
   });
@@ -1955,6 +1976,26 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   function render() {
     var all=getRounds();
+    var yearSelect=document.getElementById("njPerformanceYearFilter");
+    if(yearSelect){
+      var current=yearSelect.value || "ALL";
+      var years=Array.from(new Set(all.map(function(r){return roundDate(r).slice(0,4);}).filter(function(y){return /^\d{4}$/.test(y);}))).sort().reverse();
+      yearSelect.innerHTML='<option value="ALL">All Years</option>'+years.map(function(y){return '<option value="'+esc(y)+'">'+esc(y)+'</option>';}).join('');
+      yearSelect.value=(current==="ALL"||years.indexOf(current)>=0)?current:"ALL";
+    }
+    var selectedYear=yearSelect ? yearSelect.value : "ALL";
+    if(selectedYear!=="ALL") all=all.filter(function(r){return roundDate(r).slice(0,4)===selectedYear;});
+    var estimatedCard=document.getElementById("njEstimatedHandicapCard");
+    if(estimatedCard){
+      var rated=getRounds().filter(function(r){return holeCount(r)===18 && Number.isFinite(Number(r.diff)) && r.diff!==null && r.diff!=="" && r.ratingSlopeVerified===true && Number(r.rating)>0 && Number(r.slope)>0;});
+      var recentRated=rated.slice().sort(function(a,b){return roundDate(b).localeCompare(roundDate(a));}).slice(0,20);
+      var estimateDiffs=recentRated.map(function(r){return Number(r.diff);}).sort(function(a,b){return a-b;});
+      var useCount=recentRated.length>=8?8:Math.min(3,estimateDiffs.length);
+      var estimateValue=useCount>=3?estimateDiffs.slice(0,useCount).reduce(function(a,b){return a+b;},0)/useCount:null;
+      estimatedCard.innerHTML='<div style="font-weight:700;color:#14532d;margin-bottom:.3rem;">NJ Golf Journey Estimated Handicap</div>'+
+        (estimateValue===null?'<div style="font-size:1.55rem;font-weight:800;color:#334155;">Not available yet</div><p class="nj-ranking-note">'+recentRated.length+' eligible 18-hole rounds have course rating and slope. Add those details when known; the app will calculate the estimate automatically once at least 3 eligible rounds are saved.</p>':'<div style="font-size:1.8rem;font-weight:800;color:#14532d;">'+estimateValue.toFixed(1)+'</div><p class="nj-ranking-note">Based on '+useCount+' lowest differentials from your latest '+recentRated.length+' rated 18-hole rounds. '+'All years; latest 20 eligible 18-hole rounds'+'.</p>')+
+        '<p class="nj-ranking-note" style="margin-bottom:0;">Unofficial estimate using gross-score differentials. It is not a WHS/USGA Handicap Index; official calculations require adjusted hole scores and additional WHS rules. 18Birdies values are displayed separately below.</p>';
+    }
     var r9=all.filter(function(r){return holeCount(r)===9;}), r18=all.filter(function(r){return holeCount(r)===18;});
     var p9=r9.filter(function(r){return Number(r.par)>0;}), p18=r18.filter(function(r){return Number(r.par)>0;});
     var avg9=average(r9,function(r){return Number(r.score);}), avg18=average(r18,function(r){return Number(r.score);});
@@ -2000,6 +2041,8 @@ window.addEventListener('DOMContentLoaded', function () {
     var originalRenderRounds=window.renderRounds;
     window.renderRounds=function(){originalRenderRounds.apply(this,arguments);render();};
   }
+  var yearFilter=document.getElementById("njPerformanceYearFilter");
+  if(yearFilter)yearFilter.addEventListener("change",function(){render();if(typeof window.render18BirdiesHandicapChart==="function")window.render18BirdiesHandicapChart();});
   var form=document.getElementById("roundForm");
   if(form)form.addEventListener("submit",function(){setTimeout(render,0);});
   var roundsBody=document.getElementById("roundsBody");
