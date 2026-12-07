@@ -2506,12 +2506,36 @@ window.addEventListener('DOMContentLoaded', function () {
       html+='</details>';box.innerHTML=html;host.appendChild(box);
     });
   }
-  function save(){saveRounds();updateStatsAndProgress();renderCourses();renderRounds();render();}
+  function saveAndRefresh(updatedRounds){
+    // Use one authoritative array for in-memory stats, local storage, and this review panel.
+    rounds=updatedRounds;
+    localStorage.setItem('nj_golf_rounds_v3',JSON.stringify(updatedRounds));
+    try{updateStatsAndProgress();}catch(error){console.warn('Could not refresh golf statistics after saving par:',error);}
+    try{renderCourses();}catch(error){console.warn('Could not refresh course cards after saving par:',error);}
+    try{renderRounds();}catch(error){console.warn('Could not refresh round history after saving par:',error);}
+    render();
+  }
   host.addEventListener('click',function(e){
     var groupBtn=e.target.closest('[data-apply-group]');
-    if(groupBtn){var k=groupBtn.getAttribute('data-apply-group'),input=host.querySelector('[data-group-par="'+CSS.escape(k)+'"]'),par=Number(input&&input.value);if(!(par>=20&&par<=90)){alert('Enter a valid course par between 20 and 90.');return;}var changed=0;rounds.forEach(function(r){if(r.source==='18Birdies'&&key(r)===k&&!(Number(r.par)>0)){r.par=par;changed++;}});save();status.textContent='Par '+par+' saved for '+changed+' imported rounds.';return;}
+    if(groupBtn){
+      var k=groupBtn.getAttribute('data-apply-group'),input=host.querySelector('[data-group-par="'+CSS.escape(k)+'"]'),par=Number(input&&input.value);
+      if(!(par>=20&&par<=90)){alert('Enter a valid course par between 20 and 90.');return;}
+      var data=currentRounds(),changed=0;
+      data.forEach(function(r){if(r.source==='18Birdies'&&key(r)===k&&!(Number(r.par)>0)){r.par=par;changed++;}});
+      saveAndRefresh(data);
+      if(status)status.textContent='Par '+par+' saved for '+changed+' imported rounds.';
+      return;
+    }
     var roundBtn=e.target.closest('[data-save-round-par]');
-    if(roundBtn){var id=roundBtn.getAttribute('data-save-round-par'),field=host.querySelector('[data-round-par="'+CSS.escape(id)+'"]'),value=Number(field&&field.value);if(!(value>=20&&value<=90)){alert('Enter a valid course par between 20 and 90.');return;}var round=rounds.find(function(r){return String(r.id)===String(id);});if(!round)return;round.par=value;save();status.textContent='Par '+value+' saved for the selected round.';}
+    if(roundBtn){
+      var id=roundBtn.getAttribute('data-save-round-par'),field=host.querySelector('[data-round-par="'+CSS.escape(id)+'"]'),value=Number(field&&field.value);
+      if(!(value>=20&&value<=90)){alert('Enter a valid course par between 20 and 90.');return;}
+      var data=currentRounds(),round=data.find(function(r){return String(r.id)===String(id);});
+      if(!round)return;
+      round.par=value;
+      saveAndRefresh(data);
+      if(status)status.textContent='Par '+value+' saved for the selected round.';
+    }
   });
   // Re-render after imports, restores, and round changes once the app has loaded.
   window.renderNJJourneyMissingParReview=render;
