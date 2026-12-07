@@ -2359,7 +2359,7 @@ window.addEventListener('DOMContentLoaded', function () {
   .nj-18birdies-summary{font-size:.84rem;color:#334155;line-height:1.55;margin-bottom:10px}.nj-18birdies-data-note{font-size:.76rem;color:#64748b;line-height:1.45;margin:0 0 10px}.nj-18birdies-mappings{display:grid;gap:8px;margin:10px 0 14px}
   .nj-18birdies-map-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr);gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:9px;padding:9px;font-size:.8rem}
   .nj-18birdies-map-row label{font-weight:600;color:#334155}.nj-18birdies-map-row select{width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#1e293b}
-  .nj-18birdies-result{font-size:.84rem;color:#14532d;margin-top:12px;padding:11px 13px;background:#f0fdf4;border:1px solid #86efac;border-radius:9px;line-height:1.5}.nj-18birdies-result:empty{display:none}.nj-import-success{display:block;font-weight:700;margin-bottom:3px}.nj-scorecard-link{font-size:.76rem;font-weight:650;color:#166534;white-space:nowrap}.nj-missing-par-head{align-items:center}
+  .nj-18birdies-result{font-size:.84rem;color:#14532d;margin-top:12px;padding:11px 13px;background:#f0fdf4;border:1px solid #86efac;border-radius:9px;line-height:1.5}.nj-18birdies-result:empty{display:none}.nj-18birdies-result[role=alert]{display:block}.nj-import-success{display:block;font-weight:700;margin-bottom:3px}.nj-18birdies-card .btn:disabled{opacity:.48;filter:grayscale(1);cursor:not-allowed;box-shadow:none}.nj-scorecard-link{font-size:.76rem;font-weight:650;color:#166534;white-space:nowrap}.nj-missing-par-head{align-items:center}
   .nj-missing-par-groups{display:grid;gap:12px;margin-top:12px}.nj-missing-par-group{border:1px solid #dbe4e8;border-radius:10px;padding:12px}.nj-missing-par-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.nj-missing-par-head strong{color:#14532d}.nj-missing-par-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px}.nj-missing-par-controls input,.nj-missing-par-row input{width:84px;padding:7px;border:1px solid #cbd5e1;border-radius:7px}.nj-missing-par-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eef2f7;font-size:.8rem}.nj-missing-par-rounds{margin-top:10px}.nj-missing-par-rounds summary{cursor:pointer;color:#166534;font-size:.8rem;font-weight:650}.nj-missing-par-empty{padding:12px;background:#f0fdf4;border-radius:9px;color:#166534;font-size:.84rem}
   @media(max-width:600px){.nj-18birdies-map-row{grid-template-columns:1fr}.nj-18birdies-card .btn{max-width:100%;white-space:normal}.nj-missing-par-row{grid-template-columns:1fr auto}.nj-missing-par-row span{grid-column:1/-1}}
 </style>
@@ -2402,10 +2402,11 @@ window.addEventListener('DOMContentLoaded', function () {
   }
   function mappedCourseId(clubId){var row=clubRows.find(function(c){return c.id===String(clubId);});if(!row)return null;var value=mappingByClubId[row.id];return value?Number(value):row.courseId;}
   function getStats(){
-    var all=pending.myData.activityData.rounds||[];var ids=existingSourceIds();var newCount=0,duplicateCount=0,unmappedRounds=0,valid=0;var mappedNames={};
-    all.forEach(function(r){if(!sourceId(r)||!(Number(r.strokes)>0||Array.isArray(r.holeStrokes))||!dateFromTimestamp(r.timestamp)){return;}valid++;var cid=clubIdOf(r),courseId=mappedCourseId(cid);if(!courseId){unmappedRounds++;return;}mappedNames[cid]=true;if(ids[sourceId(r)])duplicateCount++;else newCount++;});
-    var mappedPlayed=0,unmappedClubs=0;clubRows.forEach(function(c){if(mappedCourseId(c.id))mappedPlayed++;else unmappedClubs++;});
-    return {total:all.length,valid:valid,newCount:newCount,duplicateCount:duplicateCount,unmappedRounds:unmappedRounds,mappedPlayed:mappedPlayed,unmappedClubs:unmappedClubs};
+    var all=pending.myData.activityData.rounds||[];var ids=existingSourceIds();var newCount=0,duplicateCount=0,unmappedRounds=0,valid=0;
+    all.forEach(function(r){if(!sourceId(r)||!(Number(r.strokes)>0||Array.isArray(r.holeStrokes))||!dateFromTimestamp(r.timestamp)){return;}valid++;var cid=clubIdOf(r),courseId=mappedCourseId(cid);if(!courseId){unmappedRounds++;return;}if(ids[sourceId(r)])duplicateCount++;else newCount++;});
+    var mappedPlayed=0,unmappedClubs=0,coursesToMark=0;var matchedIds={};
+    clubRows.forEach(function(c){var cid=mappedCourseId(c.id);if(cid){mappedPlayed++;matchedIds[Number(cid)]=true;if(!playedIds.has(Number(cid)))coursesToMark++;}else unmappedClubs++;});
+    return {total:all.length,valid:valid,newCount:newCount,duplicateCount:duplicateCount,unmappedRounds:unmappedRounds,mappedPlayed:mappedPlayed,unmappedClubs:unmappedClubs,coursesToMark:coursesToMark};
   }
   function renderPreview(){
     if(!pending)return;var st=getStats();
@@ -2414,7 +2415,10 @@ window.addEventListener('DOMContentLoaded', function () {
     var unmatched=clubRows.filter(function(c){return !c.courseId&&!mappingByClubId[c.id];});
     if(unmatched.length){var heading=document.createElement('div');heading.className='performance-note';heading.textContent='Match any courses that belong to your New Jersey directory. Leave out-of-state or unlisted courses set to Skip.';mappingsHost.appendChild(heading);}
     unmatched.forEach(function(c){var row=document.createElement('div');row.className='nj-18birdies-map-row';var label=document.createElement('label');label.textContent=c.name+(c.roundCount?' · '+c.roundCount+' rounds':'');var select=document.createElement('select');select.setAttribute('data-18b-club',c.id);select.innerHTML=courseOptions(mappingByClubId[c.id]);row.appendChild(label);row.appendChild(select);mappingsHost.appendChild(row);});
-    importButton.disabled=st.newCount===0&&st.mappedPlayed===0;importButton.textContent=st.newCount?'Import '+st.newCount+' New Rounds':'Import Matched Played Courses';
+    importButton.disabled=st.newCount===0&&st.coursesToMark===0;
+    if(st.newCount>0)importButton.textContent='Import '+st.newCount+' New Rounds';
+    else if(st.coursesToMark>0)importButton.textContent='Mark '+st.coursesToMark+' Matched Courses as Played';
+    else importButton.textContent='Already Imported — Nothing New';
   }
   fileInput.addEventListener('change',function(e){
     var file=e.target.files&&e.target.files[0];if(!file)return;result.textContent='';
@@ -2441,8 +2445,11 @@ window.addEventListener('DOMContentLoaded', function () {
     rounds.forEach(function(r){if(r.source==='18Birdies'&&r.courseId){matchedCourseIds.add(Number(r.courseId));playedIds.add(Number(r.courseId));}});
     savePlayed();saveRounds();updateStatsAndProgress();renderCourses();renderRounds();
     var newlyMarked=Math.max(0,playedIds.size-playedBefore);var matchedTotal=matchedCourseIds.size;
-    var finalText='Import complete! '+added+' new rounds added; '+skipped+' previously imported rounds safely skipped; '+unmapped+' rounds left out because their courses were not matched. '+newlyMarked+' courses newly marked as played ('+matchedTotal+' matched NJ courses in this archive).';
-    result.innerHTML='<span class="nj-import-success">✓ Import completed successfully</span>'+finalText;summary.innerHTML='<strong>'+finalText+'</strong>';mappingsHost.innerHTML='';importButton.disabled=true;importButton.textContent='Import Complete';
+    var finalText='Import complete: '+added+' new rounds added; '+skipped+' previously imported rounds skipped; '+newlyMarked+' courses newly marked as played ('+matchedTotal+' matched NJ courses in this archive); '+unmapped+' rounds skipped because their courses were not matched.';
+    result.setAttribute('role','alert');
+    result.innerHTML='<span class="nj-import-success">✓ Import completed successfully</span>'+finalText;
+    summary.innerHTML='<strong>'+finalText+'</strong>';mappingsHost.innerHTML='';importButton.disabled=true;importButton.textContent='Import Complete';
+    if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();
     if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();
   });
 })();
@@ -2461,8 +2468,11 @@ window.addEventListener('DOMContentLoaded', function () {
   function missing(){return rounds.filter(function(r){return r.source==='18Birdies'&&!(Number(r.par)>0);});}
   function safe(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function render(){
+    var imported=rounds.filter(function(r){return r.source==='18Birdies';});
     var list=missing();host.innerHTML='';
-    if(!list.length){host.innerHTML='<div class="nj-missing-par-empty">All imported 18Birdies rounds have par recorded. There are no imported rounds waiting for par.</div>';return;}
+    if(!imported.length){host.innerHTML='<div class="nj-missing-par-empty">No 18Birdies rounds have been imported yet. Once you import your history, any rounds missing par will appear here.</div>';if(status)status.textContent='';return;}
+    if(!list.length){host.innerHTML='<div class="nj-missing-par-empty">All '+imported.length+' imported 18Birdies rounds have par recorded. There are no rounds waiting for par.</div>';if(status)status.textContent='';return;}
+    if(status)status.textContent=list.length+' imported round'+(list.length===1?' is':'s are')+' waiting for par.';
     var groups={};list.forEach(function(r){(groups[key(r)]||(groups[key(r)]=[])).push(r);});
     Object.keys(groups).sort(function(a,b){return courseName(a.split('|')[0]).localeCompare(courseName(b.split('|')[0]))||Number(a.split('|')[1])-Number(b.split('|')[1]);}).forEach(function(k){
       var rs=groups[k],parts=k.split('|'),cid=Number(parts[0]),h=Number(parts[1]);
@@ -2483,6 +2493,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if(roundBtn){var id=roundBtn.getAttribute('data-save-round-par'),field=host.querySelector('[data-round-par="'+CSS.escape(id)+'"]'),value=Number(field&&field.value);if(!(value>=20&&value<=90)){alert('Enter a valid course par between 20 and 90.');return;}var round=rounds.find(function(r){return String(r.id)===String(id);});if(!round)return;round.par=value;save();status.textContent='Par '+value+' saved for the selected round.';}
   });
   // Re-render after imports, restores, and round changes once the app has loaded.
+  window.renderNJJourneyMissingParReview=render;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',render);else render();
   var original=window.renderRounds;
   if(typeof original==='function')window.renderRounds=function(){original.apply(this,arguments);render();};
