@@ -603,11 +603,11 @@
               <input type="number" id="roundYards" min="1000" max="8000" placeholder="e.g. 6250" />
             </div>
             <div class="field">
-              <label>Course Rating (for handicap estimate)</label>
+              <label>Course Rating (auto-fills when saved)</label>
               <input type="number" step="0.1" id="roundRating" placeholder="e.g. 70.4" />
             </div>
             <div class="field">
-              <label>Slope Rating (for handicap estimate)</label>
+              <label>Slope Rating (auto-fills when saved)</label>
               <input type="number" id="roundSlope" min="55" max="155" placeholder="e.g. 124" />
             </div>
             <div class="field">
@@ -1543,6 +1543,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
     var drawer = el("div", "display:none;flex-wrap:wrap;gap:.45rem;margin-top:.55rem;padding:.65rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;");
     drawer.className = "nj-log-drawer";
+    drawer.setAttribute("data-course-id", String(course.id));
     var inputCss = "padding:.38rem .48rem;font-size:.78rem;border:1px solid #cbd5e1;border-radius:6px;background:#fff;min-width:0;";
     var today = new Date().toISOString().slice(0, 10);
 
@@ -2623,6 +2624,66 @@ window.addEventListener('DOMContentLoaded', function () {
   if(typeof original==='function')window.renderRounds=function(){original.apply(this,arguments);render();};
   window.addEventListener('storage',render);
   document.addEventListener('click',function(e){if(e.target.closest('.tab-btn[data-tab="backup"]'))setTimeout(render,80);});
+})();
+</script>
+
+
+<script id="nj-tee-rating-memory">
+(function(){
+  "use strict";
+  var STORE_KEY = "nj_golf_tee_rating_memory_v1";
+  function readStore(){ try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch(e){ return {}; } }
+  var ratingMemory = readStore();
+  function normTee(value){ return String(value || "").toLowerCase().replace(/\s+tees?$/,"").replace(/black\s*\/\s*tips?/,"black").replace(/\s+/g," ").trim(); }
+  function key(courseId, holes, tee){ return [String(courseId), /9/.test(String(holes)) ? "9" : "18", normTee(tee)].join("|"); }
+  function persist(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(ratingMemory)); } catch(e){} }
+  function getFields(root){
+    if(root.id === "roundForm") return {
+      course:root.querySelector("#roundCourse"), holes:root.querySelector("#roundHoles"), tee:root.querySelector("#roundTees"),
+      rating:root.querySelector("#roundRating"), slope:root.querySelector("#roundSlope"), yards:root.querySelector("#roundYards")
+    };
+    var drawer = root.classList && root.classList.contains("nj-log-drawer") ? root : root.closest && root.closest(".nj-log-drawer");
+    if(!drawer) return null;
+    var inputs=drawer.querySelectorAll("input"), selects=drawer.querySelectorAll("select");
+    return {courseId:drawer.getAttribute("data-course-id"), holes:selects[0], tee:selects[1], yards:inputs[3], rating:inputs[4], slope:inputs[5]};
+  }
+  function selectedCourseId(f){ return f.course ? f.course.value : f.courseId; }
+  function lookup(f,root){
+    var id=selectedCourseId(f); if(!id||!f.holes||!f.tee||!f.rating||!f.slope)return;
+    var item=ratingMemory[key(id,f.holes.value,f.tee.value)]; if(!item)return;
+    if(!f.rating.value)f.rating.value=item.rating;
+    if(!f.slope.value)f.slope.value=item.slope;
+    if(f.yards&&!f.yards.value&&item.yards)f.yards.value=item.yards;
+    var note=root.querySelector(".nj-rating-memory-note");
+    if(!note){note=document.createElement("small");note.className="nj-rating-memory-note";note.style.cssText="display:block;flex-basis:100%;color:#166534;font-size:.72rem;";note.textContent="Filled from a tee rating previously saved in this browser.";root.appendChild(note);}
+  }
+  function remember(f){
+    var id=selectedCourseId(f); if(!id||!f.holes||!f.tee||!f.rating||!f.slope)return;
+    var rating=Number(f.rating.value),slope=Number(f.slope.value);
+    if(!f.rating.value||!f.slope.value||!isFinite(rating)||rating<=0||!isFinite(slope)||slope<1)return;
+    var yards=f.yards&&f.yards.value?Number(f.yards.value):null;
+    ratingMemory[key(id,f.holes.value,f.tee.value)]={rating:rating,slope:slope,yards:yards&&isFinite(yards)?yards:null,savedAt:new Date().toISOString()};
+    persist();
+  }
+  // Existing saved rounds with ratings seed the local lookup.
+  try{
+    var savedRounds=JSON.parse(localStorage.getItem("nj_golf_rounds_v3")||"[]");
+    savedRounds.forEach(function(r){if(r&&r.courseId!=null&&r.rating!=null&&r.slope!=null&&r.tees){var k=key(r.courseId,r.holes||"18 Holes",r.tees);if(!ratingMemory[k])ratingMemory[k]={rating:Number(r.rating),slope:Number(r.slope),yards:r.yards||null,savedAt:"Recovered from saved round"};}});
+    persist();
+  }catch(e){}
+  document.addEventListener("change",function(e){
+    var root=e.target.closest&&(e.target.closest("#roundForm")||e.target.closest(".nj-log-drawer"));if(!root)return;
+    var f=getFields(root);if(f&&(e.target===f.course||e.target===f.holes||e.target===f.tee))lookup(f,root);
+  },true);
+  document.addEventListener("focusout",function(e){
+    var root=e.target.closest&&(e.target.closest("#roundForm")||e.target.closest(".nj-log-drawer"));if(!root)return;
+    var f=getFields(root);if(f&&(e.target===f.rating||e.target===f.slope||e.target===f.yards))remember(f);
+  },true);
+  document.addEventListener("submit",function(e){if(e.target&&e.target.id==="roundForm"){var f=getFields(e.target);if(f)remember(f);}},true);
+  document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".nj-log-drawer button");if(!b)return;var d=b.closest(".nj-log-drawer"),f=getFields(d);if(f)remember(f);},true);
+  var mainForm=document.getElementById("roundForm");
+  if(mainForm){var note=document.createElement("p");note.className="performance-note";note.style.margin=".35rem 0 0";note.textContent="Enter rating and slope from the scorecard once for a course/tee combination. NJ Golf Journey will remember it in this browser and fill it next time. Ratings are not shared between devices or users.";var grid=mainForm.querySelector(".form-grid");if(grid)grid.insertAdjacentElement("afterend",note);}
+  window.NJGolfTeeRatingMemory={count:function(){return Object.keys(ratingMemory).length;},clear:function(){ratingMemory={};persist();}};
 })();
 </script>
 
