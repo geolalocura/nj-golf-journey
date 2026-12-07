@@ -2443,27 +2443,25 @@ window.addEventListener('DOMContentLoaded', function () {
     });
     clubRows.forEach(function(c){var cid=mappedCourseId(c.id);if(cid){matchedCourseIds.add(Number(cid));playedIds.add(Number(cid));}});
     rounds.forEach(function(r){if(r.source==='18Birdies'&&r.courseId){matchedCourseIds.add(Number(r.courseId));playedIds.add(Number(r.courseId));}});
-    savePlayed();saveRounds();updateStatsAndProgress();renderCourses();renderRounds();
+    // Persist first. Once storage succeeds, confirm the import before running
+    // optional UI refreshes so a rendering error cannot hide the success notice.
+    savePlayed();saveRounds();
     var newlyMarked=Math.max(0,playedIds.size-playedBefore);var matchedTotal=matchedCourseIds.size;
     var finalText='Import complete: '+added+' new rounds added; '+skipped+' previously imported rounds skipped; '+newlyMarked+' courses newly marked as played ('+matchedTotal+' matched NJ courses in this archive); '+unmapped+' rounds skipped because their courses were not matched.';
     result.setAttribute('role','alert');
     result.innerHTML='<span class="nj-import-success">✓ Import completed successfully</span>'+finalText;
     summary.innerHTML='<strong>'+finalText+'</strong>';mappingsHost.innerHTML='';importButton.disabled=true;importButton.textContent='Import Complete';
-    // Refresh the missing-par panel after the imported rounds have been saved.
-    // Run once immediately and once on the next event-loop turn so the panel
-    // cannot remain stale if another tracker renderer is still completing.
-    try{
-      if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();
-      else console.warn('Missing-par review renderer is not available yet.');
-    }catch(refreshError){console.error('Could not refresh missing-par review after import:',refreshError);}
-    window.setTimeout(function(){
-      try{if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();}
-      catch(refreshError){console.error('Could not refresh missing-par review:',refreshError);}
-    },0);
-    if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();
-    // The inline confirmation remains visible in the importer; this alert makes
-    // the successful action unmistakable instead of relying on a subtle message.
     window.alert('18Birdies import completed successfully!\n\n'+added+' new rounds imported\n'+skipped+' previously imported rounds skipped\n'+newlyMarked+' courses newly marked as played\n'+unmapped+' rounds skipped because their courses were not matched.');
+    // Refresh each part independently. A failure in course/performance rendering
+    // must not prevent the Missing Par list from reading the newly saved rounds.
+    [
+      function(){updateStatsAndProgress();},
+      function(){renderCourses();},
+      function(){renderRounds();},
+      function(){if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();},
+      function(){if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();}
+    ].forEach(function(refresh){try{refresh();}catch(refreshError){console.error('A tracker panel could not refresh after import:',refreshError);}});
+    window.setTimeout(function(){try{if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();}catch(refreshError){console.error('Could not refresh Missing Par review:',refreshError);}},100);
   });
 })();
 </script>
@@ -2478,11 +2476,21 @@ window.addEventListener('DOMContentLoaded', function () {
   function holes(r){return /(^|\b)9\s*holes?/i.test(String(r.holes||'18 Holes'))?9:18;}
   function courseName(id){var c=COURSES.find(function(x){return Number(x.id)===Number(id);});return c?c.name:(rounds.find(function(r){return Number(r.courseId)===Number(id);})||{}).courseName||'Unknown course';}
   function key(r){return String(r.courseId)+'|'+holes(r);}
-  function missing(){return rounds.filter(function(r){return r.source==='18Birdies'&&!(Number(r.par)>0);});}
+  function currentRounds(){
+    try{var saved=JSON.parse(localStorage.getItem('nj_golf_rounds_v3')||'null');if(Array.isArray(saved))return saved;}catch(error){console.warn('Could not read saved rounds for Missing Par review:',error);}
+    return typeof rounds!=='undefined'&&Array.isArray(rounds)?rounds:[];
+  }
+  function missing(){return currentRounds().filter(function(r){return r.source==='18Birdies'&&!(Number(r.par)>0);});}
   function safe(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function render(){
-    var imported=rounds.filter(function(r){return r.source==='18Birdies';});
+    var allRounds=currentRounds();
+    var imported=allRounds.filter(function(r){return r.source==='18Birdies';});
     var list=missing();host.innerHTML='';
+    var importResult=document.getElementById('nj18BirdiesResult');
+    if(imported.length&&importResult&&!importResult.textContent.trim()){
+      importResult.setAttribute('role','status');
+      importResult.innerHTML='<span class="nj-import-success">✓ 18Birdies history is saved</span>'+imported.length+' imported rounds are stored in this browser. You do not need to import the same archive again.';
+    }
     if(!imported.length){host.innerHTML='<div class="nj-missing-par-empty">No 18Birdies rounds have been imported yet. Once you import your history, any rounds missing par will appear here.</div>';if(status)status.textContent='';return;}
     if(!list.length){host.innerHTML='<div class="nj-missing-par-empty">All '+imported.length+' imported 18Birdies rounds have par recorded. There are no rounds waiting for par.</div>';if(status)status.textContent='';return;}
     if(status)status.textContent=list.length+' imported round'+(list.length===1?' is':'s are')+' waiting for par across '+new Set(list.map(function(r){return String(r.courseId);})).size+' course(s).';
@@ -2511,6 +2519,7 @@ window.addEventListener('DOMContentLoaded', function () {
   var original=window.renderRounds;
   if(typeof original==='function')window.renderRounds=function(){original.apply(this,arguments);render();};
   window.addEventListener('storage',render);
+  document.addEventListener('click',function(e){if(e.target.closest('.tab-btn[data-tab="backup"]'))setTimeout(render,80);});
 })();
 </script>
 
