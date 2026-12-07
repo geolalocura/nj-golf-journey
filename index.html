@@ -2449,8 +2449,21 @@ window.addEventListener('DOMContentLoaded', function () {
     result.setAttribute('role','alert');
     result.innerHTML='<span class="nj-import-success">✓ Import completed successfully</span>'+finalText;
     summary.innerHTML='<strong>'+finalText+'</strong>';mappingsHost.innerHTML='';importButton.disabled=true;importButton.textContent='Import Complete';
-    if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();
+    // Refresh the missing-par panel after the imported rounds have been saved.
+    // Run once immediately and once on the next event-loop turn so the panel
+    // cannot remain stale if another tracker renderer is still completing.
+    try{
+      if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();
+      else console.warn('Missing-par review renderer is not available yet.');
+    }catch(refreshError){console.error('Could not refresh missing-par review after import:',refreshError);}
+    window.setTimeout(function(){
+      try{if(typeof window.renderNJJourneyMissingParReview==='function')window.renderNJJourneyMissingParReview();}
+      catch(refreshError){console.error('Could not refresh missing-par review:',refreshError);}
+    },0);
     if(typeof window.renderNJJourneyDashboard==='function')window.renderNJJourneyDashboard();
+    // The inline confirmation remains visible in the importer; this alert makes
+    // the successful action unmistakable instead of relying on a subtle message.
+    window.alert('18Birdies import completed successfully!\n\n'+added+' new rounds imported\n'+skipped+' previously imported rounds skipped\n'+newlyMarked+' courses newly marked as played\n'+unmapped+' rounds skipped because their courses were not matched.');
   });
 })();
 </script>
@@ -2472,7 +2485,7 @@ window.addEventListener('DOMContentLoaded', function () {
     var list=missing();host.innerHTML='';
     if(!imported.length){host.innerHTML='<div class="nj-missing-par-empty">No 18Birdies rounds have been imported yet. Once you import your history, any rounds missing par will appear here.</div>';if(status)status.textContent='';return;}
     if(!list.length){host.innerHTML='<div class="nj-missing-par-empty">All '+imported.length+' imported 18Birdies rounds have par recorded. There are no rounds waiting for par.</div>';if(status)status.textContent='';return;}
-    if(status)status.textContent=list.length+' imported round'+(list.length===1?' is':'s are')+' waiting for par.';
+    if(status)status.textContent=list.length+' imported round'+(list.length===1?' is':'s are')+' waiting for par across '+new Set(list.map(function(r){return String(r.courseId);})).size+' course(s).';
     var groups={};list.forEach(function(r){(groups[key(r)]||(groups[key(r)]=[])).push(r);});
     Object.keys(groups).sort(function(a,b){return courseName(a.split('|')[0]).localeCompare(courseName(b.split('|')[0]))||Number(a.split('|')[1])-Number(b.split('|')[1]);}).forEach(function(k){
       var rs=groups[k],parts=k.split('|'),cid=Number(parts[0]),h=Number(parts[1]);
